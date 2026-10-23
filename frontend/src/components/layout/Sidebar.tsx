@@ -7,6 +7,7 @@ import {
   Handshake,
   Home,
   Info,
+  KeyRound,
   LogIn,
   LogOut,
   Mail,
@@ -14,6 +15,7 @@ import {
   MessageSquare,
   Network,
   Newspaper,
+  Shield,
   Trophy,
   UserCheck,
   UserPlus,
@@ -35,6 +37,7 @@ interface NavEntry {
   label: string;
   icon: LucideIcon;
   badge?: string;
+  badgeColor?: 'emerald' | 'blue' | 'amber';
 }
 
 interface NavSection {
@@ -56,7 +59,7 @@ const authenticatedNavigation: NavSection[] = [
   },
   {
     label: 'Défis',
-    items: [{ id: 'challenge', label: 'La Cellule Challenge', icon: Trophy, badge: 'En cours' }]
+    items: [{ id: 'challenge', label: 'La Cellule Challenge', icon: Trophy, badge: 'En cours', badgeColor: 'emerald' }]
   },
   {
     label: 'Communauté',
@@ -107,6 +110,15 @@ interface NavItemProps {
 
 const NavItem = memo<NavItemProps>(({ item, isActive, onSelect }) => {
   const Icon = item.icon;
+  
+  const badgeStyles = {
+    emerald: 'bg-emerald-50 text-emerald-700',
+    blue: 'bg-blue-50 text-blue-700',
+    amber: 'bg-amber-50 text-amber-700'
+  };
+
+  const badgeClass = item.badgeColor ? badgeStyles[item.badgeColor] : badgeStyles.emerald;
+
   return (
     <button
       type="button"
@@ -122,7 +134,7 @@ const NavItem = memo<NavItemProps>(({ item, isActive, onSelect }) => {
       <Icon className={`h-4 w-4 shrink-0 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
       {item.badge && (
-        <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-emerald-700">
+        <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide ${badgeClass}`}>
           {item.badge}
         </span>
       )}
@@ -213,32 +225,32 @@ const AccountMenu: React.FC<{
       className="relative shrink-0 border-b border-slate-100 px-3 py-3"
     >
       <div className="flex items-center gap-1">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left transition hover:bg-slate-50 ${focusRing}`}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        aria-label="Menu du compte"
-        title={fullName}
-      >
-        <span className="relative shrink-0">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-xs font-bold text-white">
-            {initials}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1.5 text-left transition hover:bg-slate-50 ${focusRing}`}
+          aria-expanded={open}
+          aria-haspopup="menu"
+          aria-label="Menu du compte"
+          title={fullName}
+        >
+          <span className="relative shrink-0">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-xs font-bold text-white">
+              {initials}
+            </span>
+            <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" />
           </span>
-          <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-bold text-slate-900">{fullName}</span>
-          <span className="block truncate text-[10px] font-medium text-blue-600">{roleLabel}</span>
-        </span>
-        <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
-            open ? 'rotate-180 text-blue-600' : ''
-          }`}
-        />
-      </button>
-      <HeaderControls onClose={onClose} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-xs font-bold text-slate-900">{fullName}</span>
+            <span className="block truncate text-[10px] font-medium text-blue-600">{roleLabel}</span>
+          </span>
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
+              open ? 'rotate-180 text-blue-600' : ''
+            }`}
+          />
+        </button>
+        <HeaderControls onClose={onClose} />
       </div>
 
       {open && (
@@ -249,7 +261,7 @@ const AccountMenu: React.FC<{
           <div className="mb-1 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5">
             <div className="text-xs font-bold text-slate-900">{fullName}</div>
             <div className="truncate text-[11px] text-slate-500">{currentUser?.email}</div>
-            <div className="mt-0.5 text-[10px] font-medium text-blue-600">
+            <div className="mt-0.5 truncate text-[10px] font-medium text-blue-600">
               {currentUser?.title || 'Développeur'} • {currentUser?.city || 'Niamey'}
             </div>
           </div>
@@ -293,7 +305,7 @@ const AccountMenu: React.FC<{
 /* ---------- Sidebar ---------- */
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose }) => {
-  const { activeTab, setActiveTab, isAuthenticated } = useApp();
+  const { activeTab, setActiveTab, isAuthenticated, currentUser } = useApp();
 
   const navigateTo = useCallback(
     (tabId: string) => {
@@ -314,7 +326,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose }) => 
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-  const navigation = isAuthenticated ? authenticatedNavigation : visitorNavigation;
+  // Construction de la navigation dynamique
+  let navigation = isAuthenticated ? [...authenticatedNavigation] : visitorNavigation;
+
+  // Ajout de la section d'administration (Panneau de contrôle + Gestion RBAC) pour les modérateurs/fondateurs
+  if (isAuthenticated && (currentUser?.role === 'founder' || currentUser?.role === 'admin')) {
+    navigation = [
+      ...navigation,
+      {
+        label: 'Administration',
+        items: [
+          { id: 'admin', label: 'Panneau de contrôle', icon: Shield, badge: 'Admin', badgeColor: 'amber' },
+          { id: 'admin-rbac', label: 'Gestion RBAC', icon: KeyRound, badge: 'Rôles', badgeColor: 'blue' }
+        ]
+      }
+    ];
+  }
 
   return (
     <>
@@ -370,41 +397,41 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose }) => 
         <div className="shrink-0 border-t border-slate-100 p-4">
           {!isAuthenticated && (
             <div className="mb-3 space-y-2 border-b border-slate-100 pb-3">
-            <button
-              type="button"
-              onClick={() => navigateTo('login')}
-              className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${focusRing} ${
-                activeTab === 'login'
-                  ? 'border-blue-200 bg-blue-50 text-blue-700'
-                  : 'border-slate-200 text-slate-700 hover:bg-slate-50'
-              }`}
-              title="Se connecter"
-            >
-              <LogIn className="h-4 w-4 shrink-0" />
-              <span>Se connecter</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('register')}
-              className={`flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold text-white transition ${focusRing} ${
-                activeTab === 'register' ? 'bg-blue-700' : 'bg-blue-600 hover:bg-blue-700'
-              }`}
-              title="Créer un compte"
-            >
-              <UserPlus className="h-4 w-4 shrink-0" />
-              <span>Créer un compte</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateTo('join')}
-              className={`flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 px-3 py-2.5 text-xs font-bold text-blue-700 transition ${focusRing} ${
-                activeTab === 'join' ? 'bg-blue-100' : 'bg-blue-50 hover:bg-blue-100'
-              }`}
-              title="Rejoindre La Cellule"
-            >
-              <Users className="h-4 w-4 shrink-0" />
-              <span>Rejoindre La Cellule</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('login')}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${focusRing} ${
+                  activeTab === 'login'
+                    ? 'border-blue-200 bg-blue-50 text-blue-700'
+                    : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+                title="Se connecter"
+              >
+                <LogIn className="h-4 w-4 shrink-0" />
+                <span>Se connecter</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('register')}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold text-white transition ${focusRing} ${
+                  activeTab === 'register' ? 'bg-blue-700' : 'bg-blue-600 hover:bg-blue-700'
+                }`}
+                title="Créer un compte"
+              >
+                <UserPlus className="h-4 w-4 shrink-0" />
+                <span>Créer un compte</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateTo('join')}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl border border-blue-200 px-3 py-2.5 text-xs font-bold text-blue-700 transition ${focusRing} ${
+                  activeTab === 'join' ? 'bg-blue-100' : 'bg-blue-50 hover:bg-blue-100'
+                }`}
+                title="Rejoindre La Cellule"
+              >
+                <Users className="h-4 w-4 shrink-0" />
+                <span>Rejoindre La Cellule</span>
+              </button>
             </div>
           )}
           <button
