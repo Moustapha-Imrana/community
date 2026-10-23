@@ -1,0 +1,6 @@
+{
+  "name": "LA CELLULE Niger",
+  "description": "Plateforme web officielle de LA CELLULE, Communauté des Informaticiens du Niger. Apprendre. Partager. Innover.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
