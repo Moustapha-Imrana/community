@@ -9,7 +9,6 @@ import {
   Home,
   Images,
   Info,
-  KeyRound,
   LifeBuoy,
   LogIn,
   Menu,
@@ -17,7 +16,6 @@ import {
   MessageSquare,
   Network,
   Newspaper,
-  Shield,
   Trophy,
   UserPlus,
   Users,
@@ -87,14 +85,6 @@ const authenticatedNavigation: NavSection[] = [
     ]
   }
 ];
-
-const adminNavigation: NavSection = {
-  label: 'Administration',
-  items: [
-    { id: 'admin', label: 'Panneau de contrôle', icon: Shield, badge: 'Admin', badgeColor: 'amber' },
-    { id: 'admin-rbac', label: 'Gestion RBAC', icon: KeyRound, badge: 'Rôles', badgeColor: 'blue' }
-  ]
-};
 
 const visitorNavigation: NavSection[] = [
   {
@@ -390,7 +380,7 @@ VisitorActions.displayName = 'VisitorActions';
 /* ------------------------------------------------------------------ */
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showFloatingTrigger, badges }) => {
-  const { activeTab, setActiveTab, isAuthenticated, currentUser } = useApp();
+  const { activeTab, setActiveTab, isAuthenticated } = useApp();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
@@ -412,12 +402,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
 
   const toggleCollapsed = useCallback(() => setCollapsed((value) => !value), [setCollapsed]);
 
-  const canAdmin = isAuthenticated && (currentUser?.role === 'founder' || currentUser?.role === 'admin');
-
-  const navigation = useMemo<NavSection[]>(() => {
-    if (!isAuthenticated) return visitorNavigation;
-    return canAdmin ? [...authenticatedNavigation, adminNavigation] : authenticatedNavigation;
-  }, [isAuthenticated, canAdmin]);
+  const navigation = useMemo<NavSection[]>(
+    () => (isAuthenticated ? authenticatedNavigation : visitorNavigation),
+    [isAuthenticated]
+  );
 
   const displayFloatingTrigger = showFloatingTrigger ?? !isAuthenticated;
 

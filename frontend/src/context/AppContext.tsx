@@ -8,7 +8,6 @@ import {
   Partner,
   NewsArticle,
   TrainingResource,
-  WorkshopBudget,
   ForumQuestion,
   WorkshopPollOption
 } from '../types';
@@ -19,7 +18,6 @@ import {
   INITIAL_PARTNERS,
   INITIAL_NEWS,
   INITIAL_TRAINING_RESOURCES,
-  INITIAL_WORKSHOP_BUDGET,
   INITIAL_FORUM_QUESTIONS,
   INITIAL_WORKSHOP_POLL
 } from '../data/mockData';
@@ -52,20 +50,13 @@ interface AppContextType {
   registrations: EventRegistration[];
   registerForEvent: (eventId: string, attendee?: { name: string; email: string; phone: string }) => { success: boolean; message: string; ticketCode?: string };
   cancelRegistration: (registrationId: string) => void;
-  markAttendance: (ticketCode: string) => { success: boolean; message: string };
 
   // Users & Members
   users: UserProfile[];
   currentUser: UserProfile;
   setCurrentUser: (user: UserProfile) => void;
   submitMembership: (data: Partial<UserProfile>) => { success: boolean; message: string };
-  approveMember: (userId: string) => void;
-  rejectMember: (userId: string) => void;
   toggleTalentDirectoryConsent: (consent: boolean) => void;
-
-  // Admin & Workshop budget in FCFA
-  workshopBudget: WorkshopBudget;
-  updateWorkshopBudget: (patch: Partial<WorkshopBudget>) => void;
 
   // Resources, Projects, Partners, News
   projects: CommunityProject[];
@@ -161,7 +152,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (target === 'login') return 'login';
     if (target === 'register') return 'register';
     if (target === 'landing') return 'landing';
-    if (target === 'admin') return 'admin';
 
     // If not authenticated, always direct to landing page first
     if (!auth) {
@@ -213,11 +203,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ticketCode: 'CEL-GIT01'
       }
     ];
-  });
-
-  const [workshopBudget, setWorkshopBudget] = useState<WorkshopBudget>(() => {
-    const saved = localStorage.getItem('lacellule_budget');
-    return saved ? JSON.parse(saved) : INITIAL_WORKSHOP_BUDGET;
   });
 
   // Forum Q&A state
@@ -313,10 +298,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     localStorage.setItem('lacellule_registrations', JSON.stringify(registrations));
   }, [registrations]);
-
-  useEffect(() => {
-    localStorage.setItem('lacellule_budget', JSON.stringify(workshopBudget));
-  }, [workshopBudget]);
 
   useEffect(() => {
     localStorage.setItem('lacellule_forum', JSON.stringify(forumQuestions));
@@ -428,44 +409,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Votre inscription a bien été annulée. La place a été libérée.');
   };
 
-  const markAttendance = (ticketCodeOrId: string) => {
-    const cleanCode = ticketCodeOrId.trim().toUpperCase();
-    const regIndex = registrations.findIndex(r => r.ticketCode.toUpperCase() === cleanCode || r.id === ticketCodeOrId);
-    
-    if (regIndex === -1) {
-      return { success: false, message: `Billet "${cleanCode}" introuvable dans la base d'émargement.` };
-    }
-
-    const reg = registrations[regIndex];
-    if (reg.attended) {
-      return { success: false, message: `Ce billet (${reg.userName}) a DÉJÀ été émargé précédemment.` };
-    }
-
-    const updated = [...registrations];
-    updated[regIndex] = { ...reg, attended: true };
-    setRegistrations(updated);
-
-    // Also update user's step progress if user is registered member
-    setUsers(prev =>
-      prev.map(u => {
-        if (u.id === reg.userId || u.email.toLowerCase() === reg.userEmail.toLowerCase()) {
-          return {
-            ...u,
-            completedSteps: {
-              ...u.completedSteps,
-              firstWorkshopAttended: true
-            }
-          };
-        }
-        return u;
-      })
-    );
-
-    const successMsg = `Pointage validé pour : ${reg.userName} (${reg.ticketCode}) ! Présence enregistrée.`;
-    showToast(successMsg);
-    return { success: true, message: successMsg };
-  };
-
   const submitMembership = (data: Partial<UserProfile>) => {
     const newId = 'usr-' + Date.now();
     const newUser: UserProfile = {
@@ -502,30 +445,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   };
 
-  const approveMember = (userId: string) => {
-    setUsers(prev =>
-      prev.map(u => {
-        if (u.id === userId) {
-          return {
-            ...u,
-            status: 'active',
-            completedSteps: {
-              ...u.completedSteps,
-              validated: true
-            }
-          };
-        }
-        return u;
-      })
-    );
-    showToast('Membre validé ! Invitation transmise vers les canaux officiels Telegram/WhatsApp.');
-  };
-
-  const rejectMember = (userId: string) => {
-    setUsers(prev => prev.filter(u => u.id !== userId));
-    showToast('Demande supprimée du registre.');
-  };
-
   const toggleTalentDirectoryConsent = (consent: boolean) => {
     setCurrentUser(prev => ({ ...prev, isInTalentDirectory: consent }));
     setUsers(prev =>
@@ -536,10 +455,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ? 'Votre profil est désormais visible dans l’Annuaire des Talents'
         : 'Votre profil a été retiré de l’Annuaire public'
     );
-  };
-
-  const updateWorkshopBudget = (patch: Partial<WorkshopBudget>) => {
-    setWorkshopBudget(prev => ({ ...prev, ...patch }));
   };
 
   // Forum Q&A actions
@@ -699,16 +614,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         registrations,
         registerForEvent,
         cancelRegistration,
-        markAttendance,
         users,
         currentUser,
         setCurrentUser,
         submitMembership,
-        approveMember,
-        rejectMember,
         toggleTalentDirectoryConsent,
-        workshopBudget,
-        updateWorkshopBudget,
         projects: INITIAL_PROJECTS,
         partners: INITIAL_PARTNERS,
         news: INITIAL_NEWS,

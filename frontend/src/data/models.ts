@@ -1,4 +1,4 @@
-export type UserRole = 'visitor' | 'member' | 'mentor' | 'founder' | 'admin';
+export type UserRole = 'visitor' | 'member' | 'mentor' | 'founder';
 export type MemberStatus = 'pending' | 'active' | 'suspended' | 'mentor';
 
 export interface UserProfile {
@@ -128,16 +128,6 @@ export interface NewsArticle {
   readTime: string;
   category: 'Annonce' | 'Compte-rendu' | 'Portrait' | 'Tutoriel';
   tags: string[];
-}
-
-export interface WorkshopBudget {
-  venueRentFcta: number;
-  internet4GDataFcfa: number;
-  generatorFuelFcfa: number;
-  printBadgesAndSheetsFcfa: number;
-  refreshmentsAndWaterFcfa: number;
-  miscellaneousFcfa: number;
-  expectedAttendees: number;
 }
 
 export interface ForumQuestion {

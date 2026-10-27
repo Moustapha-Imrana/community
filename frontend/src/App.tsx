@@ -21,7 +21,6 @@ import { NewsView } from './components/views/NewsView';
 import { ContactView } from './components/views/ContactView';
 import { JoinView } from './components/views/JoinView';
 import { MemberSpaceView } from './components/views/MemberSpaceView';
-import { AdminDashboardView } from './components/views/AdminDashboardView';
 import { ForumView } from './components/views/ForumView';
 import { PollView } from './components/views/PollView';
 import { DataSimulatorView } from './components/views/DataSimulatorView';
@@ -32,12 +31,11 @@ import { GalleryView } from './components/views/GalleryView';
 const MainContent: React.FC = () => {
   const { activeTab, isAuthenticated } = useApp();
 
-  // If user is not authenticated: only Landing, Login, Register, About and /admin are accessible
+  // Visitors only have access to public pages.
   if (!isAuthenticated) {
     if (activeTab === 'login') return <LoginView />;
     if (activeTab === 'register') return <RegisterView />;
     if (activeTab === 'about') return <AboutView />;
-    if (activeTab === 'admin') return <AdminDashboardView />;
     return <LandingView />;
   }
 
@@ -59,7 +57,6 @@ const MainContent: React.FC = () => {
       {activeTab === 'contact' && <ContactView />}
       {activeTab === 'join' && <JoinView />}
       {activeTab === 'member' && <MemberSpaceView />}
-      {activeTab === 'admin' && <AdminDashboardView />}
       {activeTab === 'forum' && <ForumView />}
       {activeTab === 'poll' && <PollView />}
       {activeTab === 'simulator' && <DataSimulatorView />}

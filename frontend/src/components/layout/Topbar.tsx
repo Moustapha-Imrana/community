@@ -47,8 +47,6 @@ const pageLabels: Record<string, string> = {
   poll: 'Sondage',
   partners: 'Partenaires',
   news: 'Actualités',
-  admin: 'Panneau de contrôle',
-  'admin-rbac': 'Gestion RBAC',
   member: 'Mon espace membre',
   about: 'À propos',
   contact: 'Contact'

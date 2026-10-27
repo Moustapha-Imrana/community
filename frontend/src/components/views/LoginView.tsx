@@ -9,6 +9,7 @@ import {
   Calendar,
   FileText,
   MessageSquare,
+  Github,
   ShieldCheck,
   Sparkles,
   ArrowLeft,
@@ -60,10 +61,8 @@ export const LoginView: React.FC = () => {
     }, 300);
   };
 
-  const handleDemoLogin = (demoEmail: string) => {
-    setEmail(demoEmail);
-    setPassword('secret123');
-    login(demoEmail, 'secret123');
+  const handleSocialLogin = (provider: 'Google' | 'GitHub') => {
+    showToast(`La connexion avec ${provider} n’est pas encore configurée.`);
   };
 
   // Switch to forgot password flow
@@ -457,41 +456,40 @@ export const LoginView: React.FC = () => {
                 </button>
               </form>
 
-              {/* Quick Demo Logins (1-Click) */}
-              <div className="pt-5 border-t border-slate-100 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    Connexion Rapide Démo (1-Clic)
+              <div className="space-y-3">
+                <div className="relative flex items-center">
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="px-3 text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                    ou continuer avec
                   </span>
-                  <span className="text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
-                    Prêt à tester
-                  </span>
+                  <span className="h-px flex-1 bg-slate-200" />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
-                    onClick={() => handleDemoLogin('ibrahim.salifou@lacellule.ne')}
-                    className="p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 text-left transition flex items-center justify-between text-xs group"
+                    onClick={() => handleSocialLogin('Google')}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                   >
-                    <div>
-                      <div className="font-bold text-slate-900 group-hover:text-blue-700">Ibrahim S.</div>
-                      <div className="text-[10px] text-slate-500">Membre Développeur</div>
-                    </div>
-                    <span className="text-[10px] font-bold text-blue-600 group-hover:translate-x-0.5 transition-transform">→</span>
+                    <svg className="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true">
+                      <path fill="#4285F4" d="M43.6 24.5c0-1.6-.1-3.1-.4-4.5H24v9h11c-.5 2.9-2.1 5.3-4.5 6.9v5.7h7.3c4.3-3.9 6.8-9.7 6.8-17.1Z" />
+                      <path fill="#34A853" d="M24 44c5.9 0 10.8-2 14.4-5.4l-7.3-5.7c-2 1.3-4.5 2.1-7.1 2.1-5.5 0-10.2-3.7-11.9-8.7H4.6v5.8C8.2 38.3 15.5 44 24 44Z" />
+                      <path fill="#FBBC05" d="M12.1 26.2a12 12 0 0 1 0-7.6v-5.8H4.6a20 20 0 0 0 0 19.2l7.5-5.8Z" />
+                      <path fill="#EA4335" d="M24 12c3.2 0 6 1.1 8.2 3.2l6.1-6.1C34.6 5.5 29.7 3.5 24 3.5 15.5 3.5 8.2 9.2 4.6 16.8l7.5 5.8c1.7-5 6.4-8.6 11.9-8.6Z" />
+                    </svg>
+                    Continuer avec Google
                   </button>
-
                   <button
                     type="button"
-                    onClick={() => handleDemoLogin('moussa.abdoulaye@lacellule.ne')}
-                    className="p-3 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 text-left transition flex items-center justify-between text-xs group"
+                    onClick={() => handleSocialLogin('GitHub')}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                   >
-                    <div>
-                      <div className="font-bold text-slate-900 group-hover:text-blue-700">Moussa A.</div>
-                      <div className="text-[10px] text-slate-500">Co-fondateur / Admin</div>
-                    </div>
-                    <span className="text-[10px] font-bold text-blue-600 group-hover:translate-x-0.5 transition-transform">→</span>
+                    <Github className="h-4 w-4" aria-hidden="true" />
+                    Continuer avec GitHub
                   </button>
                 </div>
+                <p className="text-center text-[10px] leading-relaxed text-slate-400">
+                  La connexion par fournisseur devra être configurée côté serveur.
+                </p>
               </div>
 
               {/* Switch to Register */}

@@ -5,7 +5,6 @@ import {
   Partner,
   NewsArticle,
   TrainingResource,
-  WorkshopBudget,
   ForumQuestion,
   WorkshopPollOption
 } from '../types';
@@ -515,16 +514,6 @@ C'est pourquoi La Cellule s'impose un **budget de performance non négociable** 
     tags: ['Performance', 'Sahel', 'PWA', 'GreenIT']
   }
 ];
-
-export const INITIAL_WORKSHOP_BUDGET: WorkshopBudget = {
-  venueRentFcta: 0, // Gratuit grâce au partenariat CNF / Université
-  internet4GDataFcfa: 15000, // Recharges data 4G Airtel / Zamani pour routeur secours
-  generatorFuelFcfa: 12000, // 15 litres carburant pour groupe électrogène (sécurité délestage)
-  printBadgesAndSheetsFcfa: 6000, // Fiches mémo + feuilles d'émargement
-  refreshmentsAndWaterFcfa: 25000, // Eau minérale fraîche (bidons/sachets scellés) et collations
-  miscellaneousFcfa: 7000, // Câblage, scotch, marqueurs tableau
-  expectedAttendees: 35
-};
 
 export const INITIAL_FORUM_QUESTIONS: ForumQuestion[] = [
   {
