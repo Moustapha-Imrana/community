@@ -8,8 +8,14 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+RUN groupadd --system app && useradd --system --gid app --no-create-home --home-dir /app app \
+    && mkdir -p /data /app/staticfiles \
+    && chown -R app:app /data /app
+
+COPY --chown=app:app . .
 
 EXPOSE 8000
+
+USER app
 
 CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py collectstatic --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000"]
