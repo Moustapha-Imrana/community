@@ -2,160 +2,156 @@ import React, { memo, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   ArrowRight,
-  Calendar,
   CheckCircle,
   ChevronDown,
-  ChevronRight,
   Code2,
-  FileText,
+  Cpu,
+  GitBranch,
+  GraduationCap,
+  Laptop,
+  Lightbulb,
   LogIn,
+  MapPin,
   Menu,
-  MessageSquare,
+  Mic,
+  Network,
+  Palette,
+  ShieldCheck,
   Sparkles,
-  Terminal,
+  Trophy,
   UserPlus,
-  Users,
   X,
   type LucideIcon
 } from 'lucide-react';
 
 /* ------------------------------------------------------------------ */
-/* Données statiques (hors composant : créées une seule fois)          */
+/* Contenu (issu du document de présentation de l'association)         */
 /* ------------------------------------------------------------------ */
 
-interface Step {
-  title: string;
-  badge: string;
-  desc: string;
-  icon: LucideIcon;
-  highlight: string;
-}
-
-const howItWorksSteps: Step[] = [
-  {
-    title: 'Création du compte membre',
-    badge: '1 minute, 100 % gratuit',
-    desc: 'Inscrivez-vous en renseignant votre prénom, nom, spécialité tech (Web, Mobile, DevOps, Étudiant...) et votre ville (Niamey, Zinder, Maradi...). Aucun frais n’est demandé.',
-    icon: UserPlus,
-    highlight: 'Accès instantané au portail'
-  },
-  {
-    title: 'Réservation de vos places aux ateliers',
-    badge: 'En présentiel à Niamey',
-    desc: 'Consultez le calendrier des ateliers mensuels. Réservez votre place en 1 clic et recevez votre billet numérique officiel avec QR code et rappel iCal pour votre agenda.',
-    icon: Calendar,
-    highlight: 'Salles avec groupe électrogène'
-  },
-  {
-    title: 'Supports et fiches techniques hors ligne',
-    badge: 'Moins de 50 Ko, économe en 3G/4G',
-    desc: 'Téléchargez les fiches de révision condensées au format Markdown. Conçues pour être conservées sur votre smartphone et révisées sans connexion internet.',
-    icon: FileText,
-    highlight: 'Zéro gaspillage de forfait mobile'
-  },
-  {
-    title: 'Projets open source et parrainage de code',
-    badge: 'Git et GitHub collaboratifs',
-    desc: 'Rejoignez des projets réels utiles au Niger (AgriTech, santé maternelle, éducation) en binôme avec des développeurs seniors pour enrichir votre CV.',
-    icon: Code2,
-    highlight: 'Apprentissage par la pratique réelle'
-  },
-  {
-    title: 'Entraide technique sur la Fada Tech',
-    badge: 'Questions et réponses',
-    desc: 'Bloqué sur un bug Python, Docker ou React ? Posez vos questions sur le forum communautaire et recevez des conseils précis de la communauté nigérienne.',
-    icon: MessageSquare,
-    highlight: 'Bienveillance et réactivité'
-  }
-];
-
-interface Pillar {
-  title: string;
-  desc: string;
-  icon: LucideIcon;
-  badge: string;
-}
-
-const pillars: Pillar[] = [
-  {
-    title: 'Ateliers pratiques mensuels',
-    desc: 'Des sessions concrètes de code sur machines réelles, avec connexion secourue à Niamey.',
-    icon: Terminal,
-    badge: '100 % pratique'
-  },
-  {
-    title: 'Mentorat junior-senior',
-    desc: 'Un binômage bienveillant pour accompagner chaque débutant ou étudiant vers son autonomie technique.',
-    icon: Users,
-    badge: 'Entraide bénévole'
-  },
-  {
-    title: 'Projets open source locaux',
-    desc: 'Conception de logiciels utiles pour le Sahel (AgriTech, santé hors ligne, éducation 3G) sur GitHub.',
-    icon: Code2,
-    badge: 'Impact Sahel'
-  }
-];
-
-const workshopTopics = ['Git', 'Docker', 'Python', 'React', 'Linux'];
-
-const stats = [
-  { value: '180+', label: 'Informaticiens inscrits', sub: 'À Niamey, Zinder, Maradi et dans la diaspora' },
-  { value: '100%', label: 'Ateliers gratuits', sub: 'Salles climatisées avec groupe secouru' },
-  { value: '12+', label: 'Mentors et formateurs', sub: 'Développeurs et ingénieurs expérimentés' },
-  { value: '0 FCFA', label: 'Frais d’adhésion', sub: 'Engagement 100 % bénévole et solidaire' }
-];
-
-const testimonials = [
-  {
-    quote:
-      'Grâce aux ateliers Git et au parrainage de La Cellule, j’ai pu monter en compétence et contribuer à mes premiers projets backend.',
-    author: 'Ousmane K.',
-    role: 'Étudiant en Licence 3 Informatique',
-    city: 'Niamey'
-  },
-  {
-    quote: 'Enfin un cadre technique sérieux au Niger où seniors et débutants codent ensemble sans barrières universitaires.',
-    author: 'Amina D.',
-    role: 'Développeuse Frontend Junior',
-    city: 'Zinder'
-  },
-  {
-    quote:
-      'Partager mon expérience de DevOps avec les jeunes de la communauté est un devoir pour bâtir notre souveraineté numérique.',
-    author: 'Moussa A.',
-    role: 'Ingénieur Cloud et Mentor',
-    city: 'Niamey'
-  }
-];
-
-const platformFaqs = [
-  {
-    q: 'Dois-je payer une cotisation pour assister aux ateliers ?',
-    a: 'Non, jamais. L’adhésion à La Cellule Niger et l’ensemble des sessions en présentiel sont totalement gratuites et animées par des professionnels bénévoles.'
-  },
-  {
-    q: 'Quel matériel dois-je apporter lors des sessions de code ?',
-    a: 'Votre ordinateur portable si vous en possédez un. Si ce n’est pas le cas, des binômes sont systématiquement organisés sur place pour que chacun puisse pratiquer.'
-  },
-  {
-    q: 'La plateforme fonctionne-t-elle avec une connexion 3G faible ?',
-    a: 'Oui. Le site a été développé avec un budget de performance strict pour le Sahel : bundle léger (< 100 Ko), fiches en texte compressé et fonctionnement hors ligne via PWA.'
-  },
-  {
-    q: 'Puis-je participer si je n’habite pas à Niamey ?',
-    a: 'Absolument ! La Cellule dispose de membres actifs à Zinder, Maradi et Tahoua. Les ressources, le forum Fada Tech et les dépôts GitHub sont accessibles partout.'
-  }
-];
+const ORG_NAME = 'Association pour le Numérique et l’Innovation au Niger';
 
 const navLinks = [
-  { id: 'chiffres', label: 'Chiffres clés' },
-  { id: 'fonctionnement', label: 'Comment ça marche' },
-  { id: 'piliers', label: 'Ateliers et piliers' },
+  { id: 'apropos', label: 'À propos' },
+  { id: 'domaines', label: 'Domaines' },
+  { id: 'activites', label: 'Activités' },
+  { id: 'feuille-de-route', label: 'Feuille de route' },
   { id: 'faq', label: 'FAQ' }
 ] as const;
 
 const sectionIds = navLinks.map((link) => link.id);
+
+const keyFacts = [
+  { value: 'Niamey', label: 'Point de départ', sub: 'Avec l’ambition de s’étendre progressivement au Niger' },
+  { value: '7', label: 'Domaines d’intervention', sub: 'Du développement à l’entrepreneuriat' },
+  { value: '8', label: 'Types d’activités', sub: 'Ateliers, défis, projets, rencontres…' },
+  { value: '9', label: 'Valeurs fondatrices', sub: 'Elles guident nos décisions et nos relations' }
+];
+
+const purposeRows: [string, string][] = [
+  ['Celui qui sait', 'peut transmettre.'],
+  ['Celui qui apprend', 'peut poser des questions et progresser.'],
+  ['Celui qui a une idée', 'peut trouver des collaborateurs.'],
+  ['Celui qui a de l’expérience', 'peut accompagner les débutants.'],
+  ['Celui qui cherche une opportunité', 'peut découvrir des pistes pour avancer.'],
+  ['Chacun', 'peut contribuer selon ses compétences et ses possibilités.']
+];
+
+interface Domain {
+  short: string;
+  title: string;
+  blurb: string;
+  icon: LucideIcon;
+}
+
+const domains: Domain[] = [
+  { short: 'Développement', title: 'Informatique et développement logiciel', blurb: 'Programmation, web, mobile et bases de données', icon: Code2 },
+  { short: 'Réseaux', title: 'Réseaux et administration système', blurb: 'Réseaux, systèmes d’exploitation et maintenance', icon: Network },
+  { short: 'Cybersécurité', title: 'Cybersécurité et protection numérique', blurb: 'Sécurité des comptes, des données et des usages', icon: ShieldCheck },
+  { short: 'IA', title: 'Intelligence artificielle et technologies émergentes', blurb: 'Découvrir et utiliser l’IA de façon responsable', icon: Cpu },
+  { short: 'Design', title: 'Design et création numérique', blurb: 'Infographie, UI/UX et création de contenus', icon: Palette },
+  { short: 'Bases du numérique', title: 'Compétences numériques de base', blurb: 'Informatique, bureautique et outils collaboratifs', icon: Laptop },
+  { short: 'Innovation', title: 'Entrepreneuriat et innovation', blurb: 'Transformer une idée en projet ou en prototype', icon: Lightbulb }
+];
+
+/** La cellule centrale du nid d'abeille : le socle sur lequel tout le reste s'appuie. */
+const centerDomain = domains[5];
+const ringDomains = domains.filter((_, index) => index !== 5);
+
+interface Activity {
+  title: string;
+  desc: string;
+  icon: LucideIcon;
+}
+
+const activities: Activity[] = [
+  {
+    title: 'Formations et ateliers pratiques',
+    desc: 'Découvrir une technologie, acquérir une compétence ou réaliser un exercice concret. Certaines formations pourront être gratuites, selon les ressources.',
+    icon: GraduationCap
+  },
+  {
+    title: 'Conférences et rencontres',
+    desc: 'Échanger avec des développeurs, entrepreneurs, techniciens et enseignants.',
+    icon: Mic
+  },
+  {
+    title: 'Concours et défis technologiques',
+    desc: 'Programmation, robotique, création numérique : créativité et travail d’équipe.',
+    icon: Trophy
+  },
+  {
+    title: 'Projets collaboratifs',
+    desc: 'Concevoir en équipe des solutions à des besoins réels.',
+    icon: GitBranch
+  }
+];
+
+const values = [
+  'Le partage',
+  'La solidarité',
+  'L’innovation',
+  'Le respect',
+  'La responsabilité',
+  'L’intégrité et la transparence',
+  'L’inclusion',
+  'L’esprit d’équipe',
+  'L’excellence pratique'
+];
+
+const memberCommitments = [
+  'Respecter la vision, la mission et les valeurs',
+  'Participer aux activités selon ses possibilités',
+  'Tenir les engagements que l’on accepte'
+];
+
+const memberRights = [
+  'Des informations claires sur les activités',
+  'Un environnement respectueux',
+  'Des occasions d’apprendre et de proposer ses idées'
+];
+
+const roadmap = [
+  'Structurer l’association',
+  'Identifier les besoins',
+  'Organiser une première activité',
+  'Évaluer les résultats',
+  'Développer progressivement'
+];
+
+const faqs = [
+  {
+    q: 'Faut-il payer pour rejoindre La Cellule ?',
+    a: 'Les conditions d’adhésion et l’éventuel montant d’une cotisation sont en cours de définition par l’équipe fondatrice. Nous visons des activités accessibles, avec des formations gratuites lorsque les ressources le permettent.'
+  },
+  {
+    q: 'Je débute en informatique : ai-je ma place ici ?',
+    a: 'Oui. La Cellule accueille les débutants comme les professionnels. Chacun peut apprendre des autres et partager ce qu’il sait, à son niveau.'
+  },
+  {
+    q: 'Quelle sera la première activité ?',
+    a: 'Elle reste à choisir par l’équipe. Nous préférons commencer par une activité bien préparée et réussie, et nous n’annoncerons que des activités suffisamment préparées. Nous démarrons à Niamey, avec l’ambition de nous étendre progressivement au Niger.'
+  }
+];
 
 /* ------------------------------------------------------------------ */
 /* Styles partagés                                                     */
@@ -169,30 +165,23 @@ const btnPrimary = `inline-flex items-center justify-center gap-2 rounded-xl bg-
 const btnSecondary = `inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-slate-800 ring-1 ring-inset ring-slate-300 transition duration-200 hover:-translate-y-0.5 hover:bg-slate-50 hover:ring-slate-400 motion-reduce:transform-none ${focusRing}`;
 
 const containerClass = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8';
+const sectionClass = 'py-14 sm:py-20';
 
 /* ------------------------------------------------------------------ */
 /* Utilitaires et hooks                                                */
 /* ------------------------------------------------------------------ */
 
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const scrollToId = (id: string) => {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  document.getElementById(id)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
 };
 
 const scrollToTop = () => {
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 };
 
-const initials = (name: string) =>
-  name
-    .split(' ')
-    .map((part) => part[0])
-    .join('')
-    .replace('.', '')
-    .toUpperCase();
-
-/** Vrai dès que la page a défilé (pour donner un fond à la barre de navigation). */
+/** Vrai dès que la page a défilé (donne un fond à la barre de navigation). */
 function useScrolled(threshold = 8) {
   const [scrolled, setScrolled] = useState(false);
 
@@ -206,7 +195,7 @@ function useScrolled(threshold = 8) {
   return scrolled;
 }
 
-/** Section actuellement visible, pour surligner le lien correspondant dans la navigation. */
+/** Section actuellement visible, pour surligner le lien correspondant. */
 function useActiveSection(ids: readonly string[]) {
   const [active, setActive] = useState('');
 
@@ -272,7 +261,7 @@ const Wordmark = memo(function Wordmark({ showTagline }: { showTagline: boolean 
           Niger
         </span>
       </span>
-      {showTagline && <span className="hidden text-[11px] font-medium text-slate-500 sm:block">Communauté des informaticiens</span>}
+      {showTagline && <span className="hidden text-[11px] font-medium text-slate-500 xl:block">{ORG_NAME}</span>}
     </span>
   );
 });
@@ -290,6 +279,73 @@ const SectionHeading = memo<SectionHeadingProps>(({ title, description, align = 
   </div>
 ));
 SectionHeading.displayName = 'SectionHeading';
+
+/* ---------- Nid d'abeille : les domaines, en forme de « cellules » ---------- */
+
+const HEX_CLIP = 'polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)';
+const CELL_W = 30; // largeur d'une cellule, en % du conteneur carré
+const CELL_H = CELL_W * (2 / Math.sqrt(3));
+const CELL_DISTANCE = CELL_W * 1.05; // distance entre les centres, avec un petit espace
+
+const ringPositions = ringDomains.map((_, index) => {
+  const angle = ((-120 + 60 * index) * Math.PI) / 180;
+  return {
+    left: 50 + CELL_DISTANCE * Math.cos(angle) - CELL_W / 2,
+    top: 50 + CELL_DISTANCE * Math.sin(angle) - CELL_H / 2
+  };
+});
+
+interface HexCellProps {
+  left: number;
+  top: number;
+  icon: LucideIcon;
+  label: string;
+  center?: boolean;
+}
+
+const HexCell = memo<HexCellProps>(({ left, top, icon: Icon, label, center }) => (
+  <div
+    className="absolute drop-shadow-md transition-transform duration-300 hover:-translate-y-1 motion-reduce:transform-none"
+    style={{ left: `${left}%`, top: `${top}%`, width: `${CELL_W}%`, height: `${CELL_H}%` }}
+  >
+    <div className={`h-full w-full p-[2px] ${center ? 'bg-blue-800' : 'bg-blue-200'}`} style={{ clipPath: HEX_CLIP }}>
+      <div
+        className={`flex h-full w-full flex-col items-center justify-center gap-1 px-1 text-center ${
+          center ? 'bg-gradient-to-br from-blue-500 to-blue-700 text-white' : 'bg-white text-slate-700'
+        }`}
+        style={{ clipPath: HEX_CLIP }}
+      >
+        <Icon className={`h-5 w-5 sm:h-6 sm:w-6 ${center ? 'text-white' : 'text-blue-600'}`} />
+        <span className="text-[10px] font-semibold leading-tight sm:text-xs">{label}</span>
+      </div>
+    </div>
+  </div>
+));
+HexCell.displayName = 'HexCell';
+
+const Honeycomb = memo(function Honeycomb() {
+  return (
+    <div className="relative mx-auto aspect-square w-full max-w-[26rem] lg:max-w-none" aria-hidden="true">
+      <div className="absolute inset-8 rounded-full bg-blue-300/30 blur-3xl" />
+      {ringDomains.map((domain, index) => (
+        <HexCell
+          key={domain.short}
+          left={ringPositions[index].left}
+          top={ringPositions[index].top}
+          icon={domain.icon}
+          label={domain.short}
+        />
+      ))}
+      <HexCell
+        left={50 - CELL_W / 2}
+        top={50 - CELL_H / 2}
+        icon={centerDomain.icon}
+        label={centerDomain.short}
+        center
+      />
+    </div>
+  );
+});
 
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
@@ -325,8 +381,8 @@ export const LandingView: React.FC = () => {
 
   return (
     <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-white animate-fade-in">
-      {/* Décor de fond du haut de page : se prolonge sous la barre de navigation */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[46rem] overflow-hidden">
+      {/* Décor du haut de page : se prolonge sous la barre de navigation */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[48rem] overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-b from-blue-50/80 via-white to-white" />
         <div
           className="absolute inset-0 opacity-60"
@@ -360,7 +416,7 @@ export const LandingView: React.FC = () => {
             <Wordmark showTagline />
           </button>
 
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Sections de la page">
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Sections de la page">
             {navLinks.map(({ id, label }) => (
               <button
                 key={id}
@@ -376,7 +432,7 @@ export const LandingView: React.FC = () => {
             ))}
           </nav>
 
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-2 lg:flex">
             <button
               type="button"
               onClick={() => goToTab('login')}
@@ -391,14 +447,14 @@ export const LandingView: React.FC = () => {
               className={`inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/25 transition hover:bg-blue-700 ${focusRing}`}
             >
               <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              S’inscrire
+              Devenir membre
             </button>
           </div>
 
           <button
             type="button"
             onClick={() => setMobileMenuOpen((open) => !open)}
-            className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/90 text-slate-700 shadow-sm transition hover:bg-slate-50 md:hidden ${focusRing}`}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/90 text-slate-700 shadow-sm transition hover:bg-slate-50 lg:hidden ${focusRing}`}
             aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
             aria-expanded={mobileMenuOpen}
             aria-controls="landing-mobile-menu"
@@ -408,7 +464,7 @@ export const LandingView: React.FC = () => {
         </div>
 
         {mobileMenuOpen && (
-          <div id="landing-mobile-menu" className="border-t border-slate-100 bg-white md:hidden">
+          <div id="landing-mobile-menu" className="border-t border-slate-100 bg-white lg:hidden">
             <nav className={`${containerClass} flex flex-col gap-1 py-3`} aria-label="Navigation principale">
               {navLinks.map(({ id, label }) => (
                 <button
@@ -433,7 +489,7 @@ export const LandingView: React.FC = () => {
                   onClick={() => goToTab('register')}
                   className={`rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-700 ${focusRing}`}
                 >
-                  S’inscrire
+                  Devenir membre
                 </button>
               </div>
             </nav>
@@ -443,26 +499,26 @@ export const LandingView: React.FC = () => {
 
       {/* ================================ Hero ================================ */}
       <section className="relative z-10 pb-28 pt-10 sm:pb-36 sm:pt-16">
-        <div className={`${containerClass} grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10`}>
+        <div className={`${containerClass} grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12`}>
           <div className="space-y-7">
-            <div className="inline-flex items-center gap-2.5 rounded-full bg-white/80 py-1.5 pl-3 pr-4 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 animate-fade-in-up motion-reduce:animate-none">
+            <div className="inline-flex max-w-full items-center gap-2.5 rounded-full bg-white/80 py-1.5 pl-3 pr-4 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 animate-fade-in-up motion-reduce:animate-none">
               <FlagStripe />
-              Communauté tech du Niger, gratuite et bénévole
+              <span className="truncate">{ORG_NAME}</span>
             </div>
 
-            <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-slate-900 animate-fade-in-up motion-reduce:animate-none sm:text-5xl lg:text-[3.5rem]">
-              La plateforme d’émulation des développeurs et ingénieurs du Niger.
+            <h1 className="text-5xl font-extrabold leading-[1.05] tracking-tight text-slate-900 animate-fade-in-up motion-reduce:animate-none sm:text-6xl lg:text-7xl">
+              Le numérique nous unit.
             </h1>
 
-            <p className="max-w-xl text-base leading-relaxed text-slate-600 animate-fade-in-up delay-100 motion-reduce:animate-none">
-              Rejoignez gratuitement la communauté technique de référence au Sahel. Ateliers pratiques mensuels, mentorat
-              personnalisé, fiches de révision hors ligne et projets open source.
+            <p className="max-w-xl text-base leading-relaxed text-slate-600 animate-fade-in-up delay-100 motion-reduce:animate-none sm:text-lg">
+              La Cellule est une communauté pour apprendre, innover et construire ensemble : formations pratiques, partage de
+              compétences et projets collaboratifs au service de la société nigérienne.
             </p>
 
             <div className="flex flex-col gap-3 pt-1 animate-fade-in-up delay-200 motion-reduce:animate-none sm:flex-row">
               <button type="button" onClick={() => goToTab('register')} className={`${btnPrimary} group`}>
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
-                Créer mon compte gratuit
+                Devenir membre
                 <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
               </button>
               <button type="button" onClick={() => goToTab('login')} className={btnSecondary}>
@@ -472,76 +528,39 @@ export const LandingView: React.FC = () => {
             </div>
 
             <ul className="flex flex-col gap-2 pt-2 text-xs font-medium text-slate-600 animate-fade-in delay-300 motion-reduce:animate-none sm:flex-row sm:flex-wrap sm:gap-x-6">
-              {[
-                'Adhésion 100 % bénévole et gratuite',
-                'Salles partenaires avec groupe électrogène',
-                'Tous niveaux bienvenus, du débutant au senior'
-              ].map((text) => (
-                <li key={text} className="flex items-center gap-1.5">
-                  <CheckCircle className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                  {text}
-                </li>
-              ))}
+              {['Tous les niveaux sont bienvenus', 'Apprendre en pratiquant', 'Une communauté solidaire et engagée'].map(
+                (text) => (
+                  <li key={text} className="flex items-center gap-1.5">
+                    <CheckCircle className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                    {text}
+                  </li>
+                )
+              )}
             </ul>
           </div>
 
-          {/* Fenêtre de code : illustration décorative */}
-          <div className="relative mx-auto w-full max-w-md lg:max-w-none" aria-hidden="true">
-            <div className="absolute -inset-4 rounded-[2rem] bg-gradient-to-tr from-blue-300/40 via-blue-100/20 to-transparent blur-2xl" />
-
-            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-blue-900/10">
-              <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50 px-4 py-3">
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-                <span className="ml-3 text-[11px] font-medium text-slate-500">atelier-niamey</span>
-              </div>
-              <pre className="overflow-hidden p-5 font-mono text-[12.5px] leading-7 text-slate-700">
-                <code>
-                  <span className="block"><span className="text-blue-600">$</span> git clone la-cellule/atelier-git</span>
-                  <span className="block text-slate-400">Clonage terminé.</span>
-                  <span className="block"><span className="text-blue-600">$</span> git checkout -b ma-premiere-contribution</span>
-                  <span className="block"><span className="text-blue-600">$</span> git push origin ma-premiere-contribution</span>
-                  <span className="block text-emerald-600">✓ Contribution envoyée. Bienvenue !</span>
-                </code>
-              </pre>
-            </div>
-
-            <div className="absolute -right-2 -top-5 flex items-center gap-2.5 rounded-xl bg-white px-3.5 py-2.5 shadow-lg ring-1 ring-slate-200 animate-float-slow motion-reduce:animate-none sm:-right-5">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                <Calendar className="h-4 w-4" />
-              </span>
-              <span>
-                <span className="block text-xs font-bold text-slate-900">Ateliers mensuels</span>
-                <span className="block text-[11px] text-slate-500">En présentiel à Niamey</span>
-              </span>
-            </div>
-
-            <div className="absolute -bottom-6 -left-2 flex items-center gap-2.5 rounded-xl bg-white px-3.5 py-2.5 shadow-lg ring-1 ring-slate-200 sm:-left-6">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-                <FileText className="h-4 w-4" />
-              </span>
-              <span>
-                <span className="block text-xs font-bold text-slate-900">Fiches hors ligne</span>
-                <span className="block text-[11px] text-slate-500">Moins de 50 Ko</span>
-              </span>
-            </div>
+          <div>
+            <Honeycomb />
+            <p className="mt-4 flex items-center justify-center gap-2 text-xs font-medium text-slate-500">
+              <MapPin className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+              Sept domaines, une communauté. Démarrage à Niamey.
+            </p>
           </div>
         </div>
       </section>
 
       <main className="relative z-10 flex-1">
-        {/* ============================ Chiffres clés ============================ */}
-        <section id="chiffres" className="-mt-14 scroll-mt-24 sm:-mt-20">
+        {/* ============================ La Cellule en bref ============================ */}
+        <section aria-label="La Cellule en bref" className="-mt-14 sm:-mt-20">
           <div className={containerClass}>
             <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-700 via-blue-800 to-blue-950 px-6 py-10 shadow-2xl shadow-blue-900/25 sm:px-10">
               <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-blue-400/20 blur-3xl" />
               <dl className="relative grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4 lg:gap-x-0 lg:divide-x lg:divide-white/10">
-                {stats.map((stat) => (
-                  <div key={stat.label} className="flex flex-col gap-1 text-center lg:px-6">
-                    <dd className="order-1 text-4xl font-extrabold tabular-nums tracking-tight text-white sm:text-5xl">{stat.value}</dd>
-                    <dt className="order-2 mt-1 text-sm font-semibold text-blue-50">{stat.label}</dt>
-                    <p className="order-3 hidden text-xs leading-snug text-blue-200 sm:block">{stat.sub}</p>
+                {keyFacts.map((fact) => (
+                  <div key={fact.label} className="flex flex-col gap-1 text-center lg:px-6">
+                    <dd className="order-1 text-4xl font-extrabold tabular-nums tracking-tight text-white sm:text-5xl">{fact.value}</dd>
+                    <dt className="order-2 mt-1 text-sm font-semibold text-blue-50">{fact.label}</dt>
+                    <dd className="order-3 hidden text-xs leading-snug text-blue-200 sm:block">{fact.sub}</dd>
                   </div>
                 ))}
               </dl>
@@ -549,205 +568,207 @@ export const LandingView: React.FC = () => {
           </div>
         </section>
 
-        {/* ========================== Comment ça marche ========================== */}
-        <section id="fonctionnement" className="scroll-mt-24 py-20 sm:py-28">
-          <div className={`${containerClass} grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16`}>
-            <div className="lg:sticky lg:top-28 lg:self-start">
-              <SectionHeading
-                align="left"
-                title="Comment fonctionne la plateforme La Cellule ?"
-                description="De votre inscription gratuite jusqu’à la maîtrise concrète du code et l’insertion professionnelle : découvrez notre parcours étape par étape."
-              />
-
-              <div className="mt-8 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 p-6 text-white shadow-xl shadow-blue-900/20">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
-                  <Sparkles className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <h3 className="mt-4 text-lg font-bold">Prêt à commencer l’expérience ?</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-blue-100">
-                  L’inscription est immédiate. Connectez-vous dès maintenant pour configurer votre profil et rejoindre le réseau.
+        {/* ================================ À propos ================================ */}
+        <section id="apropos" className={`scroll-mt-24 ${sectionClass}`}>
+          <div className={`${containerClass} space-y-14`}>
+            <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
+              <div>
+                <SectionHeading
+                  align="left"
+                  title="Pourquoi avons-nous créé La Cellule ?"
+                  description="De nombreux jeunes ont besoin de davantage d’occasions pour découvrir les métiers du numérique, acquérir des compétences pratiques et rencontrer des professionnels. La Cellule veut rapprocher ces personnes et transformer leurs compétences individuelles en une force collective."
+                />
+                <p className="mt-5 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
+                  Notre objectif n’est pas de prétendre que nous avons déjà toutes les solutions, mais de construire
+                  progressivement une organisation capable d’apprendre, de collaborer et d’obtenir des résultats concrets.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => goToTab('register')}
-                  className={`mt-5 w-full rounded-xl bg-white px-4 py-3 text-sm font-bold text-blue-700 transition hover:bg-blue-50 ${focusRing}`}
-                >
-                  Rejoindre La Cellule Niger
-                </button>
+              </div>
+
+              <div>
+                <p className="text-sm font-semibold text-blue-700">Nous voulons créer un cadre dans lequel :</p>
+                <ul className="mt-3 divide-y divide-slate-200 border-y border-slate-200">
+                  {purposeRows.map(([lead, rest]) => (
+                    <li key={lead} className="flex items-start gap-3 py-3.5 text-sm leading-relaxed text-slate-700 sm:text-base">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-600" aria-hidden="true" />
+                      <span>
+                        <strong className="font-bold text-slate-900">{lead}</strong> {rest}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
 
-            <ol className="space-y-8">
-              {howItWorksSteps.map((step, index) => {
-                const Icon = step.icon;
-                const isLast = index === howItWorksSteps.length - 1;
+            <div className="grid gap-5 md:grid-cols-2">
+              <article className="rounded-3xl bg-blue-50/70 p-7 ring-1 ring-blue-100 sm:p-8">
+                <h3 className="text-lg font-bold text-blue-800">Notre vision</h3>
+                <p className="mt-3 border-l-4 border-blue-500 pl-5 text-base font-medium leading-relaxed text-slate-900">
+                  Un Niger où chaque jeune et chaque personne motivée peut accéder aux connaissances numériques, développer ses
+                  compétences et participer à l’innovation au service de la société.
+                </p>
+              </article>
+              <article className="rounded-3xl bg-gradient-to-br from-blue-700 to-blue-900 p-7 text-white shadow-xl shadow-blue-900/15 sm:p-8">
+                <h3 className="text-lg font-bold text-blue-100">Notre mission</h3>
+                <p className="mt-3 border-l-4 border-white/60 pl-5 text-base font-medium leading-relaxed">
+                  Promouvoir l’apprentissage, le partage des connaissances, l’utilisation responsable des technologies et la
+                  création de solutions innovantes grâce à la mobilisation d’une communauté engagée.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
 
-                return (
-                  <li key={step.title} className="relative flex gap-5">
-                    {!isLast && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -bottom-8 left-[1.375rem] top-12 w-px bg-gradient-to-b from-blue-300 to-blue-100"
-                      />
-                    )}
-                    <span className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-blue-600 shadow-sm ring-1 ring-blue-200">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
+        {/* ================================ Domaines ================================ */}
+        <section id="domaines" className={`scroll-mt-24 bg-slate-50 ${sectionClass}`}>
+          <div className={`${containerClass} space-y-10`}>
+            <SectionHeading title="Sept domaines pour apprendre et créer" />
 
-                    <div className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow duration-200 hover:shadow-md">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                        <span className="text-xs font-semibold text-blue-600">Étape {index + 1}</span>
-                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-100">
-                          {step.badge}
-                        </span>
-                      </div>
-                      <h3 className="mt-2 text-base font-bold text-slate-900">{step.title}</h3>
-                      <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{step.desc}</p>
-                      <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-emerald-700">
-                        <CheckCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        {step.highlight}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
+            <ul className="flex flex-wrap justify-center gap-3">
+              {domains.map(({ short, blurb, icon: Icon }) => (
+                <li
+                  key={short}
+                  className="flex w-full items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition-shadow duration-200 hover:shadow-md sm:w-[calc(50%_-_0.375rem)] lg:w-[calc(25%_-_0.5625rem)]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-slate-900">{short}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-slate-600">{blurb}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* ================================ Activités ================================ */}
+        <section id="activites" className={`scroll-mt-24 ${sectionClass}`}>
+          <div className={`${containerClass} space-y-8`}>
+            <SectionHeading title="Des activités pour passer de l’idée à la pratique" />
+
+            <ul className="grid gap-x-12 md:grid-cols-2">
+              {activities.map(({ title, desc, icon: Icon }) => (
+                <li key={title} className="flex gap-4 border-b border-slate-200 py-6">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-slate-900">{title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-600">{desc}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <p className="mx-auto max-w-2xl text-center text-sm text-slate-500">
+              Et aussi : sensibilisation au numérique, activités de cohésion, visites professionnelles et valorisation des
+              réalisations des membres.
+            </p>
+          </div>
+        </section>
+
+        {/* ================================ Valeurs ================================ */}
+        <section id="valeurs" className={`scroll-mt-24 bg-slate-50 ${sectionClass}`}>
+          <div className={`${containerClass} space-y-8`}>
+            <SectionHeading title="Les valeurs qui nous guident" />
+
+            <ul className="mx-auto flex max-w-3xl flex-wrap justify-center gap-2.5">
+              {values.map((value) => (
+                <li
+                  key={value}
+                  className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-slate-800 ring-1 ring-slate-200"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-blue-600" aria-hidden="true" />
+                  {value}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* ============================== Rejoindre ============================== */}
+        <section id="rejoindre" className={`scroll-mt-24 ${sectionClass}`}>
+          <div className={`${containerClass} space-y-10`}>
+            <SectionHeading
+              title="Une place pour chacun"
+              description="Élèves, étudiants, débutants, passionnés, professionnels, porteurs de projets : chacun peut apprendre, transmettre et contribuer, selon ses disponibilités et ses capacités."
+            />
+
+            <div className="mx-auto grid max-w-4xl gap-5 md:grid-cols-2">
+              <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+                <h3 className="text-lg font-bold text-slate-900">Ce que nous attendons de vous</h3>
+                <ul className="mt-4 space-y-3">
+                  {memberCommitments.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700">
+                      <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+
+              <article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+                <h3 className="text-lg font-bold text-slate-900">Ce que vous pouvez attendre de nous</h3>
+                <ul className="mt-4 space-y-3">
+                  {memberRights.map((item) => (
+                    <li key={item} className="flex items-start gap-2.5 text-sm leading-relaxed text-slate-700">
+                      <CheckCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            </div>
+
+            <div className="flex flex-col items-center gap-3 text-center">
+              <button type="button" onClick={() => goToTab('register')} className={`${btnPrimary} group`}>
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                Devenir membre
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
+              </button>
+              <p className="max-w-md text-xs leading-relaxed text-slate-500">
+                Une école, une entreprise ou une organisation ? Les partenariats sont un levier important de notre
+                développement. Les conditions d’adhésion seront formalisées dans les textes officiels de l’association.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* ============================ Feuille de route ============================ */}
+        <section id="feuille-de-route" className={`scroll-mt-24 bg-slate-50 ${sectionClass}`}>
+          <div className={`${containerClass} space-y-10`}>
+            <SectionHeading
+              title="Notre feuille de route"
+              description="Avancer progressivement, sans vouloir tout faire en même temps : mieux vaut une activité bien préparée que plusieurs initiatives mal suivies."
+            />
+
+            <ol className="grid gap-6 lg:grid-cols-5 lg:gap-4">
+              {roadmap.map((title, index) => (
+                <li key={title} className="relative flex items-center gap-4 lg:flex-col lg:gap-4 lg:text-center">
+                  {index < roadmap.length - 1 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-[calc(50%_+_1.5rem)] right-[calc(-50%_+_1.5rem)] top-[1.125rem] hidden h-px bg-gradient-to-r from-blue-300 to-blue-100 lg:block"
+                    />
+                  )}
+                  <span className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm font-bold text-white shadow-md shadow-blue-600/30">
+                    {index + 1}
+                  </span>
+                  <span className="text-sm font-semibold leading-snug text-slate-900 sm:text-base">{title}</span>
+                </li>
+              ))}
             </ol>
           </div>
         </section>
 
-        {/* ================================ Piliers ================================ */}
-        <section id="piliers" className="scroll-mt-24 bg-slate-50 py-20 sm:py-28">
-          <div className={`${containerClass} space-y-12`}>
-            <SectionHeading
-              title="Un écosystème conçu pour faire émerger l’excellence tech locale"
-              description="Une approche pragmatique adaptée aux défis de connectivité, d’énergie et de matériel au Sahel."
-            />
-
-            <div className="grid gap-5 lg:grid-cols-3 lg:grid-rows-2">
-              {/* Pilier principal */}
-              {(() => {
-                const main = pillars[0];
-                const MainIcon = main.icon;
-                return (
-                  <article className="relative flex flex-col overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 to-blue-800 p-7 text-white shadow-xl shadow-blue-900/15 lg:row-span-2">
-                    <Terminal className="pointer-events-none absolute -bottom-8 -right-8 h-48 w-48 text-white/10" aria-hidden="true" />
-                    <span className="inline-flex w-fit rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">{main.badge}</span>
-                    <span className="mt-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
-                      <MainIcon className="h-6 w-6" aria-hidden="true" />
-                    </span>
-                    <h3 className="mt-5 text-2xl font-bold leading-snug">{main.title}</h3>
-                    <p className="mt-3 text-sm leading-relaxed text-blue-100">{main.desc}</p>
-                    <ul className="mt-5 flex flex-wrap gap-2">
-                      {workshopTopics.map((topic) => (
-                        <li key={topic} className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-medium ring-1 ring-inset ring-white/20">
-                          {topic}
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="mt-auto pt-8">
-                      <button
-                        type="button"
-                        onClick={() => goToTab('register')}
-                        className={`group inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-50 ${focusRing}`}
-                      >
-                        Participer
-                        <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </article>
-                );
-              })()}
-
-              {/* Piliers secondaires */}
-              {pillars.slice(1).map((pillar) => {
-                const Icon = pillar.icon;
-                return (
-                  <article
-                    key={pillar.title}
-                    className="group flex flex-col gap-5 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm transition-shadow duration-200 hover:shadow-lg sm:flex-row sm:items-start lg:col-span-2"
-                  >
-                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 ring-1 ring-blue-100 transition-colors group-hover:bg-blue-600 group-hover:text-white">
-                      <Icon className="h-6 w-6" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <h3 className="text-lg font-bold text-slate-900">{pillar.title}</h3>
-                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-100">
-                          {pillar.badge}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-sm leading-relaxed text-slate-600">{pillar.desc}</p>
-                      <button
-                        type="button"
-                        onClick={() => goToTab('register')}
-                        className={`group/btn mt-4 inline-flex items-center gap-1 rounded text-sm font-bold text-blue-600 transition-colors hover:text-blue-800 ${focusRing}`}
-                      >
-                        Participer
-                        <ChevronRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-0.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* ============================== Témoignages ============================== */}
-        <section className="py-20 sm:py-28">
-          <div className={`${containerClass} space-y-12`}>
-            <SectionHeading title="Ce que disent nos membres à travers le Niger" />
-
-            <div className="grid gap-5 lg:grid-cols-5">
-              {testimonials.map((t, index) => {
-                const featured = index === 0;
-                return (
-                  <figure
-                    key={t.author}
-                    className={`flex flex-col justify-between gap-8 rounded-3xl p-7 sm:p-8 ${
-                      featured
-                        ? 'bg-blue-50/70 ring-1 ring-blue-100 lg:col-span-3 lg:row-span-2'
-                        : 'border border-slate-200 bg-white shadow-sm lg:col-span-2'
-                    }`}
-                  >
-                    <blockquote
-                      className={
-                        featured
-                          ? 'border-l-4 border-blue-500 pl-5 text-lg font-medium leading-relaxed text-slate-900 sm:text-xl'
-                          : 'text-sm leading-relaxed text-slate-700'
-                      }
-                    >
-                      « {t.quote} »
-                    </blockquote>
-                    <figcaption className="flex items-center gap-3">
-                      <span
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-xs font-bold text-white"
-                        aria-hidden="true"
-                      >
-                        {initials(t.author)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold text-slate-900">{t.author}</span>
-                        <span className="block text-xs text-slate-500">{t.role}</span>
-                      </span>
-                      <span className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-700 ring-1 ring-slate-200">
-                        {t.city}
-                      </span>
-                    </figcaption>
-                  </figure>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
         {/* ================================== FAQ ================================== */}
-        <section id="faq" className="scroll-mt-24 bg-slate-50 py-20 sm:py-28">
-          <div className="mx-auto w-full max-w-3xl space-y-10 px-4 sm:px-6 lg:px-8">
-            <SectionHeading title="Tout comprendre sur La Cellule" />
+        <section id="faq" className={`scroll-mt-24 ${sectionClass}`}>
+          <div className="mx-auto w-full max-w-3xl space-y-8 px-4 sm:px-6 lg:px-8">
+            <SectionHeading title="Questions fréquentes" />
 
             <div className="space-y-3">
-              {platformFaqs.map((faq, index) => {
+              {faqs.map((faq, index) => {
                 const isOpen = activeFaq === index;
                 return (
                   <div
@@ -795,7 +816,7 @@ export const LandingView: React.FC = () => {
         </section>
 
         {/* ============================== Appel final ============================== */}
-        <section className="py-20 sm:py-28">
+        <section className={sectionClass}>
           <div className={containerClass}>
             <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-700 via-blue-800 to-blue-950 px-6 py-14 text-center text-white shadow-2xl shadow-blue-900/25 sm:px-12 sm:py-16">
               <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full bg-blue-400/20 blur-3xl" />
@@ -804,16 +825,15 @@ export const LandingView: React.FC = () => {
               <div className="relative mx-auto max-w-2xl space-y-6">
                 <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold ring-1 ring-inset ring-white/20">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  Rejoignez l’aventure technologique nigérienne
+                  Une vision, une équipe, un engagement
                 </div>
 
-                <h2 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-                  Prêt à accélérer votre parcours dans l’informatique ?
+                <h2 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+                  Apprendre. Partager. Innover. Construire ensemble.
                 </h2>
 
                 <p className="text-sm leading-relaxed text-blue-100 sm:text-base">
-                  Créez votre profil en 1 minute. Accédez à l’agenda complet des ateliers, aux fiches de cours hors ligne et au
-                  forum d’entraide Fada Tech dès l’ouverture officielle.
+                  Chaque membre compte. Chaque contribution peut faire la différence.
                 </p>
 
                 <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
@@ -823,7 +843,7 @@ export const LandingView: React.FC = () => {
                     className={`inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-7 py-3 text-sm font-bold text-blue-700 shadow-lg transition duration-200 hover:-translate-y-0.5 hover:bg-blue-50 motion-reduce:transform-none sm:w-auto ${focusRing}`}
                   >
                     <UserPlus className="h-4 w-4" aria-hidden="true" />
-                    Créer mon compte gratuitement
+                    Devenir membre
                   </button>
                   <button
                     type="button"
@@ -848,9 +868,7 @@ export const LandingView: React.FC = () => {
               <BrandMark />
               <Wordmark showTagline={false} />
             </div>
-            <p className="text-sm leading-relaxed text-slate-500">
-              Une communauté bénévole d’informaticiens du Niger : ateliers, mentorat et projets open source.
-            </p>
+            <p className="text-sm leading-relaxed text-slate-500">{ORG_NAME}. « Le numérique nous unit. »</p>
           </div>
 
           <nav aria-label="Pied de page" className="flex flex-wrap gap-x-8 gap-y-3 text-sm font-medium text-slate-600">
@@ -868,14 +886,14 @@ export const LandingView: React.FC = () => {
               Se connecter
             </button>
             <button type="button" onClick={() => goToTab('register')} className={`rounded transition-colors hover:text-blue-700 ${focusRing}`}>
-              S’inscrire
+              Devenir membre
             </button>
           </nav>
         </div>
 
         <div className="border-t border-slate-200">
           <div className={`${containerClass} flex items-center justify-between gap-4 py-4 text-xs text-slate-500`}>
-            <span>© {new Date().getFullYear()} La Cellule Niger. Tous droits réservés.</span>
+            <span>© {new Date().getFullYear()} La Cellule. Tous droits réservés.</span>
             <FlagStripe />
           </div>
         </div>
