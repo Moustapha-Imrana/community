@@ -58,7 +58,7 @@ export const ForumView: React.FC = () => {
   };
 
   return (
-    <div className="w-full px-4 sm:px-5 lg:px-6 xl:px-8 2xl:px-8 py-10 space-y-8 bg-white animate-fade-in">
+    <div className="w-full min-w-0 px-4 py-6 sm:px-5 sm:py-10 lg:px-6 xl:px-8 2xl:px-8 space-y-8 bg-white animate-fade-in">
       
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-slate-200">
@@ -173,7 +173,7 @@ export const ForumView: React.FC = () => {
         </div>
 
         {/* Filter tags */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex flex-wrap items-center gap-1.5 pb-1">
           {allTags.map(tag => (
             <button
               key={tag}
@@ -195,7 +195,7 @@ export const ForumView: React.FC = () => {
         {filteredQuestions.map(q => (
           <div
             key={q.id}
-            className="p-5 rounded-3xl bg-white border border-slate-200 hover:border-blue-300 transition shadow-xs flex items-start gap-4"
+            className="min-w-0 p-4 sm:p-5 rounded-3xl bg-white border border-slate-200 hover:border-blue-300 transition shadow-xs flex items-start gap-3 sm:gap-4"
           >
             {/* Upvote button */}
             <button
@@ -207,11 +207,11 @@ export const ForumView: React.FC = () => {
             </button>
 
             {/* Question Content */}
-            <div className="flex-1 space-y-2">
+            <div className="min-w-0 flex-1 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <h3
                   onClick={() => setActiveQuestion(q)}
-                  className="font-bold text-sm sm:text-base text-slate-900 hover:text-blue-600 cursor-pointer transition leading-snug"
+                  className="min-w-0 break-words font-bold text-sm sm:text-base text-slate-900 hover:text-blue-600 cursor-pointer transition leading-snug"
                 >
                   {q.title}
                 </h3>
@@ -234,7 +234,7 @@ export const ForumView: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-1">
                   {q.tags.map(t => (
                     <span
                       key={t}

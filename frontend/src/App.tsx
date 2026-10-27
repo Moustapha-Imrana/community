@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Sidebar } from './components/layout/Sidebar';
+import { Topbar } from './components/layout/Topbar';
 import { Toast } from './components/common/Toast';
 import { SearchModal } from './components/modals/SearchModal';
 import { CertificateModal } from './components/modals/CertificateModal';
@@ -25,6 +26,8 @@ import { ForumView } from './components/views/ForumView';
 import { PollView } from './components/views/PollView';
 import { DataSimulatorView } from './components/views/DataSimulatorView';
 import { ChallengeView } from './components/views/ChallengeView';
+import { MessagesView } from './components/views/MessagesView';
+import { GalleryView } from './components/views/GalleryView';
 
 const MainContent: React.FC = () => {
   const { activeTab, isAuthenticated } = useApp();
@@ -61,12 +64,14 @@ const MainContent: React.FC = () => {
       {activeTab === 'poll' && <PollView />}
       {activeTab === 'simulator' && <DataSimulatorView />}
       {activeTab === 'challenge' && <ChallengeView />}
+      {activeTab === 'messages' && <MessagesView />}
+      {activeTab === 'gallery' && <GalleryView />}
     </main>
   );
 };
 
 const AppShell: React.FC = () => {
-  const { activeTab } = useApp();
+  const { activeTab, isAuthenticated } = useApp();
   const showSidebar = !['landing', 'login', 'register'].includes(activeTab);
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
 
@@ -80,7 +85,10 @@ const AppShell: React.FC = () => {
         />
       )}
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
-        <div className={`flex w-full min-w-0 flex-1 flex-col ${showSidebar ? 'pt-16 lg:pt-0' : ''}`}>
+        {showSidebar && isAuthenticated && (
+          <Topbar onMenuClick={() => setSidebarOpen(true)} />
+        )}
+        <div className="flex w-full min-w-0 flex-1 flex-col">
           <MainContent />
         </div>
       </div>

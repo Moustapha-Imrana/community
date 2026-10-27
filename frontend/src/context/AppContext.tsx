@@ -168,7 +168,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return 'landing';
     }
 
-    if (['home', 'about', 'poles', 'events', 'trainings', 'talents', 'projects', 'partners', 'news', 'contact', 'join', 'member', 'forum', 'poll', 'simulator', 'challenge'].includes(target)) {
+    if (['home', 'about', 'poles', 'events', 'trainings', 'talents', 'projects', 'partners', 'news', 'contact', 'join', 'member', 'forum', 'poll', 'simulator', 'challenge', 'messages', 'gallery'].includes(target)) {
       return target;
     }
     return 'home';

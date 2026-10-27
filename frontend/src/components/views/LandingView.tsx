@@ -1,584 +1,792 @@
-import React, { useState } from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   ArrowRight,
-  Sparkles,
-  Menu,
-  X,
-  CheckCircle,
-  Users,
-  Code2,
   Calendar,
-  LogIn,
-  UserPlus,
+  CheckCircle,
+  ChevronDown,
   ChevronRight,
-  Terminal,
-  HelpCircle,
+  Code2,
   FileText,
+  LogIn,
+  Menu,
   MessageSquare,
-  ChevronDown
+  Sparkles,
+  Terminal,
+  UserPlus,
+  Users,
+  X,
+  type LucideIcon
 } from 'lucide-react';
+
+/* ------------------------------------------------------------------ */
+/* Données statiques (hors composant : créées une seule fois)          */
+/* ------------------------------------------------------------------ */
+
+interface Step {
+  title: string;
+  badge: string;
+  desc: string;
+  icon: LucideIcon;
+  highlight: string;
+}
+
+const howItWorksSteps: Step[] = [
+  {
+    title: 'Création du compte membre',
+    badge: '1 minute, 100 % gratuit',
+    desc: 'Inscrivez-vous en renseignant votre prénom, nom, spécialité tech (Web, Mobile, DevOps, Étudiant...) et votre ville (Niamey, Zinder, Maradi...). Aucun frais n’est demandé.',
+    icon: UserPlus,
+    highlight: 'Accès instantané au portail'
+  },
+  {
+    title: 'Réservation de vos places aux ateliers',
+    badge: 'En présentiel à Niamey',
+    desc: 'Consultez le calendrier des ateliers mensuels. Réservez votre place en 1 clic et recevez votre billet numérique officiel avec QR code et rappel iCal pour votre agenda.',
+    icon: Calendar,
+    highlight: 'Salles avec groupe électrogène'
+  },
+  {
+    title: 'Supports et fiches techniques hors ligne',
+    badge: 'Moins de 50 Ko, économe en 3G/4G',
+    desc: 'Téléchargez les fiches de révision condensées au format Markdown. Conçues pour être conservées sur votre smartphone et révisées sans connexion internet.',
+    icon: FileText,
+    highlight: 'Zéro gaspillage de forfait mobile'
+  },
+  {
+    title: 'Projets open source et parrainage de code',
+    badge: 'Git et GitHub collaboratifs',
+    desc: 'Rejoignez des projets réels utiles au Niger (AgriTech, santé maternelle, éducation) en binôme avec des développeurs seniors pour enrichir votre CV.',
+    icon: Code2,
+    highlight: 'Apprentissage par la pratique réelle'
+  },
+  {
+    title: 'Entraide technique sur la Fada Tech',
+    badge: 'Questions et réponses',
+    desc: 'Bloqué sur un bug Python, Docker ou React ? Posez vos questions sur le forum communautaire et recevez des conseils précis de la communauté nigérienne.',
+    icon: MessageSquare,
+    highlight: 'Bienveillance et réactivité'
+  }
+];
+
+interface Pillar {
+  title: string;
+  desc: string;
+  icon: LucideIcon;
+  badge: string;
+}
+
+const pillars: Pillar[] = [
+  {
+    title: 'Ateliers pratiques mensuels',
+    desc: 'Des sessions concrètes de code sur machines réelles, avec connexion secourue à Niamey.',
+    icon: Terminal,
+    badge: '100 % pratique'
+  },
+  {
+    title: 'Mentorat junior-senior',
+    desc: 'Un binômage bienveillant pour accompagner chaque débutant ou étudiant vers son autonomie technique.',
+    icon: Users,
+    badge: 'Entraide bénévole'
+  },
+  {
+    title: 'Projets open source locaux',
+    desc: 'Conception de logiciels utiles pour le Sahel (AgriTech, santé hors ligne, éducation 3G) sur GitHub.',
+    icon: Code2,
+    badge: 'Impact Sahel'
+  }
+];
+
+const workshopTopics = ['Git', 'Docker', 'Python', 'React', 'Linux'];
+
+const stats = [
+  { value: '180+', label: 'Informaticiens inscrits', sub: 'À Niamey, Zinder, Maradi et dans la diaspora' },
+  { value: '100%', label: 'Ateliers gratuits', sub: 'Salles climatisées avec groupe secouru' },
+  { value: '12+', label: 'Mentors et formateurs', sub: 'Développeurs et ingénieurs expérimentés' },
+  { value: '0 FCFA', label: 'Frais d’adhésion', sub: 'Engagement 100 % bénévole et solidaire' }
+];
+
+const testimonials = [
+  {
+    quote:
+      'Grâce aux ateliers Git et au parrainage de La Cellule, j’ai pu monter en compétence et contribuer à mes premiers projets backend.',
+    author: 'Ousmane K.',
+    role: 'Étudiant en Licence 3 Informatique',
+    city: 'Niamey'
+  },
+  {
+    quote: 'Enfin un cadre technique sérieux au Niger où seniors et débutants codent ensemble sans barrières universitaires.',
+    author: 'Amina D.',
+    role: 'Développeuse Frontend Junior',
+    city: 'Zinder'
+  },
+  {
+    quote:
+      'Partager mon expérience de DevOps avec les jeunes de la communauté est un devoir pour bâtir notre souveraineté numérique.',
+    author: 'Moussa A.',
+    role: 'Ingénieur Cloud et Mentor',
+    city: 'Niamey'
+  }
+];
+
+const platformFaqs = [
+  {
+    q: 'Dois-je payer une cotisation pour assister aux ateliers ?',
+    a: 'Non, jamais. L’adhésion à La Cellule Niger et l’ensemble des sessions en présentiel sont totalement gratuites et animées par des professionnels bénévoles.'
+  },
+  {
+    q: 'Quel matériel dois-je apporter lors des sessions de code ?',
+    a: 'Votre ordinateur portable si vous en possédez un. Si ce n’est pas le cas, des binômes sont systématiquement organisés sur place pour que chacun puisse pratiquer.'
+  },
+  {
+    q: 'La plateforme fonctionne-t-elle avec une connexion 3G faible ?',
+    a: 'Oui. Le site a été développé avec un budget de performance strict pour le Sahel : bundle léger (< 100 Ko), fiches en texte compressé et fonctionnement hors ligne via PWA.'
+  },
+  {
+    q: 'Puis-je participer si je n’habite pas à Niamey ?',
+    a: 'Absolument ! La Cellule dispose de membres actifs à Zinder, Maradi et Tahoua. Les ressources, le forum Fada Tech et les dépôts GitHub sont accessibles partout.'
+  }
+];
+
+const navLinks = [
+  { id: 'chiffres', label: 'Chiffres clés' },
+  { id: 'fonctionnement', label: 'Comment ça marche' },
+  { id: 'piliers', label: 'Ateliers et piliers' },
+  { id: 'faq', label: 'FAQ' }
+] as const;
+
+const sectionIds = navLinks.map((link) => link.id);
+
+/* ------------------------------------------------------------------ */
+/* Styles partagés                                                     */
+/* ------------------------------------------------------------------ */
+
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500';
+
+const btnPrimary = `inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition duration-200 hover:-translate-y-0.5 hover:bg-blue-700 hover:shadow-xl motion-reduce:transform-none ${focusRing}`;
+
+const btnSecondary = `inline-flex items-center justify-center gap-2 rounded-xl bg-white px-6 py-3 text-sm font-bold text-slate-800 ring-1 ring-inset ring-slate-300 transition duration-200 hover:-translate-y-0.5 hover:bg-slate-50 hover:ring-slate-400 motion-reduce:transform-none ${focusRing}`;
+
+const containerClass = 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8';
+
+/* ------------------------------------------------------------------ */
+/* Utilitaires et hooks                                                */
+/* ------------------------------------------------------------------ */
+
+const scrollToId = (id: string) => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById(id)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+};
+
+const scrollToTop = () => {
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+};
+
+const initials = (name: string) =>
+  name
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .replace('.', '')
+    .toUpperCase();
+
+/** Vrai dès que la page a défilé (pour donner un fond à la barre de navigation). */
+function useScrolled(threshold = 8) {
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > threshold);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [threshold]);
+
+  return scrolled;
+}
+
+/** Section actuellement visible, pour surligner le lien correspondant dans la navigation. */
+function useActiveSection(ids: readonly string[]) {
+  const [active, setActive] = useState('');
+
+  useEffect(() => {
+    const elements = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) setActive(entry.target.id);
+        });
+      },
+      { rootMargin: '-35% 0px -55% 0px' }
+    );
+    elements.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [ids]);
+
+  return active;
+}
+
+/* ------------------------------------------------------------------ */
+/* Petits composants                                                   */
+/* ------------------------------------------------------------------ */
+
+const BrandMark = memo(function BrandMark() {
+  return (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 shadow-sm shadow-blue-600/30">
+      <svg className="h-6 w-6" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+        <polygon points="50,15 85,32 85,68 50,85 15,68 15,32" stroke="white" strokeWidth="6" strokeLinejoin="round" />
+        <circle cx="50" cy="50" r="10" fill="white" />
+        <circle cx="50" cy="15" r="5" fill="white" />
+        <circle cx="85" cy="68" r="5" fill="white" />
+        <circle cx="15" cy="68" r="5" fill="white" />
+        <line x1="50" y1="50" x2="50" y2="15" stroke="white" strokeWidth="4" />
+        <line x1="50" y1="50" x2="85" y2="68" stroke="white" strokeWidth="4" />
+        <line x1="50" y1="50" x2="15" y2="68" stroke="white" strokeWidth="4" />
+      </svg>
+    </span>
+  );
+});
+
+/** Clin d'œil discret aux couleurs du drapeau nigérien : orange, blanc, vert. */
+const FlagStripe = memo(function FlagStripe() {
+  return (
+    <span className="inline-flex h-2 w-8 overflow-hidden rounded-full ring-1 ring-slate-900/10" aria-hidden="true">
+      <span className="flex-1 bg-orange-500" />
+      <span className="flex-1 bg-white" />
+      <span className="flex-1 bg-green-600" />
+    </span>
+  );
+});
+
+const Wordmark = memo(function Wordmark({ showTagline }: { showTagline: boolean }) {
+  return (
+    <span className="min-w-0 text-left">
+      <span className="flex items-center gap-2">
+        <span className="text-base font-black tracking-tight text-slate-900 sm:text-lg">LA CELLULE</span>
+        <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-200">
+          Niger
+        </span>
+      </span>
+      {showTagline && <span className="hidden text-[11px] font-medium text-slate-500 sm:block">Communauté des informaticiens</span>}
+    </span>
+  );
+});
+
+interface SectionHeadingProps {
+  title: string;
+  description?: string;
+  align?: 'center' | 'left';
+}
+
+const SectionHeading = memo<SectionHeadingProps>(({ title, description, align = 'center' }) => (
+  <div className={align === 'center' ? 'mx-auto max-w-2xl text-center' : 'max-w-xl'}>
+    <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{title}</h2>
+    {description && <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">{description}</p>}
+  </div>
+));
+SectionHeading.displayName = 'SectionHeading';
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
 
 export const LandingView: React.FC = () => {
   const { setActiveTab } = useApp();
-  const [activeFaq, setActiveFaq] = useState<number | null>(null);
+  const [activeFaq, setActiveFaq] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const scrollToSection = (id: string) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+  const scrolled = useScrolled();
+  const activeSection = useActiveSection(sectionIds);
+
+  // Échap referme le menu mobile
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
+  const goToSection = (id: string) => {
     setMobileMenuOpen(false);
+    scrollToId(id);
   };
 
-  const howItWorksSteps = [
-    {
-      step: '01',
-      title: 'Création du Compte Membre',
-      badge: '1 minute • 100% Gratuit',
-      desc: 'Inscrivez-vous en renseignant votre prénom, nom, spécialité tech (Web, Mobile, DevOps, Étudiant...) et votre ville (Niamey, Zinder, Maradi...). Aucun frais n’est demandé.',
-      icon: UserPlus,
-      highlight: 'Accès instantané au portail'
-    },
-    {
-      step: '02',
-      title: 'Réservation de vos Places aux Ateliers',
-      badge: 'En Présentiel à Niamey',
-      desc: 'Consultez le calendrier des ateliers mensuels. Réservez votre place en 1 clic et recevez votre billet numérique officiel avec QR code et rappel iCal pour votre agenda.',
-      icon: Calendar,
-      highlight: 'Salles avec groupe électrogène'
-    },
-    {
-      step: '03',
-      title: 'Supports & Fiches Techniques Hors-Ligne',
-      badge: '< 50 Ko • Éco 3G/4G',
-      desc: 'Téléchargez les fiches de révision condensées au format Markdown. Conçues spécialement pour être conservées sur votre smartphone et révisées sans connexion internet.',
-      icon: FileText,
-      highlight: 'Zéro gaspillage de forfait mobile'
-    },
-    {
-      step: '04',
-      title: 'Projets Open Source & Parrainage de Code',
-      badge: 'Git & GitHub Collaboratif',
-      desc: 'Rejoignez des projets réels utiles au Niger (AgriTech, santé maternelle, éducation) en binôme avec des développeurs seniors pour enrichir votre CV.',
-      icon: Code2,
-      highlight: 'Apprentissage par la pratique réelle'
-    },
-    {
-      step: '05',
-      title: 'Entraide Technique sur la Fada Tech',
-      badge: 'Questions & Réponses',
-      desc: 'Bloqué sur un bug Python, Docker ou React ? Posez vos questions sur le forum communautaire et recevez des conseils précis de la communauté nigérienne.',
-      icon: MessageSquare,
-      highlight: 'Bienveillance & Réactivité'
-    }
-  ];
-
-  const pillars = [
-    {
-      title: 'Ateliers Pratiques Mensuels',
-      desc: 'Des sessions concrètes de code (Git, Docker, Python, React, Linux) sur machines réelles avec connexion secourue à Niamey.',
-      icon: Terminal,
-      badge: '100% Pratique'
-    },
-    {
-      title: 'Mentorat Junior-Senior',
-      desc: 'Un binômage bienveillant pour accompagner chaque débutant ou étudiant vers son autonomie technique.',
-      icon: Users,
-      badge: 'Entraide Bénévole'
-    },
-    {
-      title: 'Projets Open Source Locaux',
-      desc: 'Conception de logiciels utiles pour le Sahel (AgriTech, santé hors-ligne, éducation 3G) sur GitHub.',
-      icon: Code2,
-      badge: 'Impact Sahel'
-    }
-  ];
-
-  const stats = [
-    {
-      value: '180+',
-      label: 'Informaticiens Inscrits',
-      sub: 'À Niamey, Zinder, Maradi et diaspora',
-      highlight: true
-    },
-    {
-      value: '100%',
-      label: 'Ateliers Gratuits',
-      sub: 'Salles climatisées avec groupe secouru',
-      highlight: false
-    },
-    {
-      value: '12+',
-      label: 'Mentors & Formateurs',
-      sub: 'Développeurs et ingénieurs expérimentés',
-      highlight: true
-    },
-    {
-      value: '0 FCFA',
-      label: "Frais d'Adhésion",
-      sub: 'Engagement 100% bénévole et solidaire',
-      highlight: false
-    }
-  ];
-
-  const testimonials = [
-    {
-      quote: 'Grâce aux ateliers Git et au parrainage de La Cellule, j’ai pu monter en compétence et contribuer à mes premiers projets backend.',
-      author: 'Ousmane K.',
-      role: 'Étudiant en Licence 3 Informatique',
-      city: 'Niamey'
-    },
-    {
-      quote: 'Enfin un cadre technique sérieux au Niger où seniors et débutants codent ensemble sans barrières universitaires.',
-      author: 'Amina D.',
-      role: 'Développeuse Frontend Junior',
-      city: 'Zinder'
-    },
-    {
-      quote: 'Partager mon expérience de DevOps avec les jeunes de la communauté est un devoir pour bâtir notre souveraineté numérique.',
-      author: 'Moussa A.',
-      role: 'Ingénieur Cloud & Mentor',
-      city: 'Niamey'
-    }
-  ];
-
-  const platformFaqs = [
-    {
-      q: 'Dois-je payer une cotisation pour assister aux ateliers ?',
-      a: 'Non, jamais. L’adhésion à La Cellule Niger et l’ensemble des sessions en présentiel sont totalement gratuites et animées par des professionnels bénévoles.'
-    },
-    {
-      q: 'Quel matériel dois-je apporter lors des sessions de code ?',
-      a: 'Votre ordinateur portable si vous en possédez un. Si ce n’est pas le cas, des binômes sont systématiquement organisés sur place pour que chacun puisse pratiquer.'
-    },
-    {
-      q: 'La plateforme fonctionne-t-elle avec une connexion 3G faible ?',
-      a: 'Oui. Le site a été développé avec un budget de performance strict pour le Sahel : bundle léger (< 100 Ko), fiches en texte compressé et fonctionnement hors-ligne via PWA.'
-    },
-    {
-      q: 'Puis-je participer si je n’habite pas à Niamey ?',
-      a: 'Absolument ! La Cellule dispose de membres actifs à Zinder, Maradi et Tahoua. Les ressources, le forum Fada Tech et les dépôts GitHub sont accessibles partout.'
-    }
-  ];
+  const goToTab = (tab: 'login' | 'register') => {
+    setMobileMenuOpen(false);
+    setActiveTab(tab);
+  };
 
   return (
-    <div className="w-full bg-white animate-fade-in overflow-x-hidden min-h-screen flex flex-col">
-      
-      {/* ========================================================
-          1. HERO SECTION AVEC NAVIGATION TOTALEMENT INTÉGRÉE
-          (Fait 100% corps avec la page : zéro barre déposée, zéro coupure)
-          ======================================================== */}
-      <section className="relative overflow-hidden pt-6 sm:pt-8 pb-16 sm:pb-24 border-b border-slate-100 bg-gradient-to-b from-blue-50/70 via-white to-white w-full">
-        
-        {/* Floating animated ambient light orbs spanning the entire top canvas */}
-        <div className="absolute top-2 left-1/4 w-80 h-80 bg-blue-400/15 rounded-full blur-3xl pointer-events-none animate-float-slow" />
-        <div className="absolute top-16 right-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none animate-float-slow-reverse" />
-        <div className="absolute -bottom-10 left-1/2 -translate-x-1/2 w-96 h-96 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
+    <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-white animate-fade-in">
+      {/* Décor de fond du haut de page : se prolonge sous la barre de navigation */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-[46rem] overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-b from-blue-50/80 via-white to-white" />
+        <div
+          className="absolute inset-0 opacity-60"
+          style={{
+            backgroundImage: 'radial-gradient(#bfdbfe 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+            maskImage: 'linear-gradient(to bottom, black 10%, transparent 75%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, black 10%, transparent 75%)'
+          }}
+        />
+        <div className="absolute left-[8%] top-10 h-80 w-80 rounded-full bg-blue-400/20 blur-3xl animate-float-slow motion-reduce:animate-none" />
+        <div className="absolute right-[6%] top-24 h-96 w-96 rounded-full bg-indigo-400/15 blur-3xl animate-float-slow-reverse motion-reduce:animate-none" />
+      </div>
 
-        {/* Seamless Navigation Row (Directly part of the page, matching container width, zero border) */}
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-12 sm:mb-16 relative z-20">
-          <div className="flex items-center justify-between">
-            
-            {/* Logo & Branding */}
-            <div
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="flex items-center gap-3 cursor-pointer group select-none"
-            >
-              <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-xs group-hover:scale-105 group-hover:bg-blue-700 transition-all duration-300">
-                <svg className="w-6 h-6 text-white" viewBox="0 0 100 100" fill="none">
-                  <polygon points="50,15 85,32 85,68 50,85 15,68 15,32" stroke="white" strokeWidth="6" strokeLinejoin="round" />
-                  <circle cx="50" cy="50" r="10" fill="white" />
-                  <circle cx="50" cy="15" r="5" fill="white" />
-                  <circle cx="85" cy="68" r="5" fill="white" />
-                  <circle cx="15" cy="68" r="5" fill="white" />
-                  <line x1="50" y1="50" x2="50" y2="15" stroke="white" strokeWidth="4" />
-                  <line x1="50" y1="50" x2="85" y2="68" stroke="white" strokeWidth="4" />
-                  <line x1="50" y1="50" x2="15" y2="68" stroke="white" strokeWidth="4" />
-                </svg>
-              </div>
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-black text-base sm:text-lg tracking-tight text-slate-900 group-hover:text-blue-600 transition-colors">
-                    LA CELLULE
-                  </span>
-                  <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-blue-100/70 text-blue-700 border border-blue-200">
-                    Niger
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500 font-medium hidden sm:block">
-                  Communauté des Informaticiens
-                </p>
-              </div>
-            </div>
+      {/* ============================ Navigation ============================ */}
+      <header
+        className={`sticky top-0 z-50 border-b transition-colors duration-200 ${
+          scrolled || mobileMenuOpen
+            ? 'border-slate-200/80 bg-white/85 shadow-sm backdrop-blur-md'
+            : 'border-transparent bg-transparent'
+        }`}
+      >
+        <div className={`${containerClass} flex h-16 items-center justify-between gap-4 sm:h-[4.5rem]`}>
+          <button
+            type="button"
+            onClick={scrollToTop}
+            className={`flex items-center gap-3 rounded-xl ${focusRing}`}
+            aria-label="La Cellule Niger, retour en haut de page"
+          >
+            <BrandMark />
+            <Wordmark showTagline />
+          </button>
 
-            {/* Seamless in-page smooth scroll links (Desktop) */}
-            <nav className="hidden md:flex items-center gap-1 lg:gap-2">
+          <nav className="hidden items-center gap-1 md:flex" aria-label="Sections de la page">
+            {navLinks.map(({ id, label }) => (
               <button
-                onClick={() => scrollToSection('chiffres')}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 hover:bg-white/70 rounded-lg transition"
+                key={id}
+                type="button"
+                onClick={() => goToSection(id)}
+                aria-current={activeSection === id ? 'true' : undefined}
+                className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${focusRing} ${
+                  activeSection === id ? 'bg-blue-50 text-blue-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
               >
-                Chiffres Clés
+                {label}
               </button>
-              <button
-                onClick={() => scrollToSection('fonctionnement')}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 hover:bg-white/70 rounded-lg transition"
-              >
-                Comment ça Marche
-              </button>
-              <button
-                onClick={() => scrollToSection('piliers')}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 hover:bg-white/70 rounded-lg transition"
-              >
-                Ateliers & Piliers
-              </button>
-              <button
-                onClick={() => scrollToSection('faq')}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 hover:bg-white/70 rounded-lg transition"
-              >
-                F.A.Q
-              </button>
-            </nav>
+            ))}
+          </nav>
 
-            {/* Action CTAs (Login & Register) */}
-            <div className="hidden md:flex items-center gap-2">
-              <button
-                onClick={() => setActiveTab('login')}
-                className="px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:text-blue-600 hover:bg-white/80 transition-all duration-200 flex items-center gap-1.5 group cursor-pointer"
-              >
-                <LogIn className="w-3.5 h-3.5 text-blue-600 group-hover:-translate-x-0.5 transition-transform" />
-                <span>Se Connecter</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('register')}
-                className="px-3.5 sm:px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs hover:shadow-md hover:scale-105 transition-all duration-200 flex items-center gap-1.5 cursor-pointer"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>S'inscrire</span>
-              </button>
-            </div>
-
+          <div className="hidden items-center gap-2 md:flex">
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              className="md:hidden inline-flex h-10 w-10 items-center justify-center rounded-xl border border-blue-100 bg-white/80 text-blue-700 shadow-sm transition hover:bg-blue-50"
-              aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="landing-mobile-menu"
+              onClick={() => goToTab('login')}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 hover:text-blue-700 ${focusRing}`}
             >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              <LogIn className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+              Se connecter
+            </button>
+            <button
+              type="button"
+              onClick={() => goToTab('register')}
+              className={`inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/25 transition hover:bg-blue-700 ${focusRing}`}
+            >
+              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              S’inscrire
             </button>
           </div>
 
-          {mobileMenuOpen && (
-            <div id="landing-mobile-menu" className="mt-3 rounded-2xl border border-blue-100 bg-white p-3 shadow-lg md:hidden">
-              <nav className="flex flex-col gap-1" aria-label="Navigation principale">
-                {[
-                  ['chiffres', 'Chiffres clés'],
-                  ['fonctionnement', 'Comment ça marche'],
-                  ['piliers', 'Ateliers & piliers'],
-                  ['faq', 'F.A.Q']
-                ].map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => scrollToSection(id)}
-                    className="rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-700"
-                  >
-                    {label}
-                  </button>
-                ))}
-                <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setActiveTab('login');
-                    }}
-                    className="rounded-xl border border-blue-100 px-3 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-50"
-                  >
-                    Se connecter
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      setActiveTab('register');
-                    }}
-                    className="rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700"
-                  >
-                    S’inscrire
-                  </button>
-                </div>
-              </nav>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white/90 text-slate-700 shadow-sm transition hover:bg-slate-50 md:hidden ${focusRing}`}
+            aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="landing-mobile-menu"
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
 
-        {/* Hero Content */}
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6 relative z-10">
-            
-            {/* Slogan with fade-in-up */}
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-slate-900 tracking-tight leading-tight animate-fade-in-up">
-              La plateforme d’émulation des{' '}
-              <span className="text-blue-600 relative inline-block">
-                développeurs & ingénieurs
-              </span>{' '}
-              du Niger.
+        {mobileMenuOpen && (
+          <div id="landing-mobile-menu" className="border-t border-slate-100 bg-white md:hidden">
+            <nav className={`${containerClass} flex flex-col gap-1 py-3`} aria-label="Navigation principale">
+              {navLinks.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => goToSection(id)}
+                  className={`rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-blue-50 hover:text-blue-700 ${focusRing}`}
+                >
+                  {label}
+                </button>
+              ))}
+              <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => goToTab('login')}
+                  className={`rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 ${focusRing}`}
+                >
+                  Se connecter
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goToTab('register')}
+                  className={`rounded-xl bg-blue-600 px-3 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-700 ${focusRing}`}
+                >
+                  S’inscrire
+                </button>
+              </div>
+            </nav>
+          </div>
+        )}
+      </header>
+
+      {/* ================================ Hero ================================ */}
+      <section className="relative z-10 pb-28 pt-10 sm:pb-36 sm:pt-16">
+        <div className={`${containerClass} grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10`}>
+          <div className="space-y-7">
+            <div className="inline-flex items-center gap-2.5 rounded-full bg-white/80 py-1.5 pl-3 pr-4 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200 animate-fade-in-up motion-reduce:animate-none">
+              <FlagStripe />
+              Communauté tech du Niger, gratuite et bénévole
+            </div>
+
+            <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-slate-900 animate-fade-in-up motion-reduce:animate-none sm:text-5xl lg:text-[3.5rem]">
+              La plateforme d’émulation des développeurs et ingénieurs du Niger.
             </h1>
 
-            <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal max-w-2xl mx-auto animate-fade-in-up delay-100">
-              Rejoignez gratuitement la communauté technique de référence au Sahel. Ateliers pratiques mensuels, mentorat personnalisé, fiches de révision hors-ligne et projets open-source.
+            <p className="max-w-xl text-base leading-relaxed text-slate-600 animate-fade-in-up delay-100 motion-reduce:animate-none">
+              Rejoignez gratuitement la communauté technique de référence au Sahel. Ateliers pratiques mensuels, mentorat
+              personnalisé, fiches de révision hors ligne et projets open source.
             </p>
 
-            {/* Action CTAs */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4 animate-fade-in-up delay-200">
-              <button
-                onClick={() => setActiveTab('register')}
-                className="w-full sm:w-auto px-7 py-3.5 rounded-xl font-bold text-xs sm:text-sm bg-blue-600 hover:bg-blue-700 text-white shadow-xs hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2 group cursor-pointer"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span>Créer mon Compte Gratuit</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform duration-200" />
+            <div className="flex flex-col gap-3 pt-1 animate-fade-in-up delay-200 motion-reduce:animate-none sm:flex-row">
+              <button type="button" onClick={() => goToTab('register')} className={`${btnPrimary} group`}>
+                <UserPlus className="h-4 w-4" aria-hidden="true" />
+                Créer mon compte gratuit
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" aria-hidden="true" />
               </button>
-
-              <button
-                onClick={() => setActiveTab('login')}
-                className="w-full sm:w-auto px-6 py-3.5 rounded-xl font-bold text-xs sm:text-sm bg-white text-slate-800 border border-slate-300 hover:bg-slate-50 hover:border-slate-400 hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2 shadow-2xs cursor-pointer"
-              >
-                <LogIn className="w-4 h-4 text-blue-600" />
-                <span>Déjà Membre ? Se Connecter</span>
+              <button type="button" onClick={() => goToTab('login')} className={btnSecondary}>
+                <LogIn className="h-4 w-4 text-blue-600" aria-hidden="true" />
+                Déjà membre ? Se connecter
               </button>
             </div>
 
-            {/* Reassurance points */}
-            <div className="pt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500 animate-fade-in delay-300">
-              <span className="flex items-center gap-1.5 hover:text-blue-600 transition-colors">
-                <CheckCircle className="w-4 h-4 text-blue-600" />
-                Adhésion 100% bénévole & gratuite
-              </span>
-              <span className="flex items-center gap-1.5 hover:text-blue-600 transition-colors">
-                <CheckCircle className="w-4 h-4 text-blue-600" />
-                Salles partenaires avec groupe électrogène
-              </span>
-              <span className="flex items-center gap-1.5 hover:text-blue-600 transition-colors">
-                <CheckCircle className="w-4 h-4 text-blue-600" />
-                Tous niveaux bienvenus (Débutant à Senior)
-              </span>
-            </div>
-
-          </div>
-        </section>
-
-        {/* Main Sections Content */}
-        <main className="flex-1 space-y-20 pb-20 pt-16 sm:pt-20">
-
-        {/* ========================================================
-            3. BANNIÈRE CHIFFRES CLÉS (ANIMÉE & VALEUR MISE EN AVANT)
-            180+ Informaticiens Inscrits
-            100% Ateliers Gratuits
-            12+ Mentors & Formateurs
-            0 FCFA Frais d'Adhésion
-            ======================================================== */}
-        <section id="chiffres" className="w-full scroll-mt-24">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 p-6 sm:p-8 rounded-3xl bg-slate-50 border border-slate-200 shadow-2xs hover:shadow-md transition-all duration-300">
-              {stats.map((s, idx) => (
-                <div
-                  key={idx}
-                  className={`text-center p-3 sm:p-4 group cursor-default transition-all duration-300 hover:-translate-y-1 ${
-                    idx > 0 ? (idx % 2 === 0 ? 'border-l-0 lg:border-l border-slate-200' : 'border-l border-slate-200') : ''
-                  }`}
-                >
-                  <div className={`text-3xl sm:text-4xl lg:text-5xl font-black font-mono tracking-tight group-hover:scale-105 transition-transform duration-300 ${
-                    s.highlight ? 'text-blue-700' : 'text-slate-900'
-                  }`}>
-                    {s.value}
-                  </div>
-                  <div className="text-xs sm:text-sm font-bold text-slate-800 mt-1">
-                    {s.label}
-                  </div>
-                  <div className="text-[11px] text-slate-500 hidden sm:block mt-0.5">
-                    {s.sub}
-                  </div>
-                </div>
+            <ul className="flex flex-col gap-2 pt-2 text-xs font-medium text-slate-600 animate-fade-in delay-300 motion-reduce:animate-none sm:flex-row sm:flex-wrap sm:gap-x-6">
+              {[
+                'Adhésion 100 % bénévole et gratuite',
+                'Salles partenaires avec groupe électrogène',
+                'Tous niveaux bienvenus, du débutant au senior'
+              ].map((text) => (
+                <li key={text} className="flex items-center gap-1.5">
+                  <CheckCircle className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                  {text}
+                </li>
               ))}
+            </ul>
+          </div>
+
+          {/* Fenêtre de code : illustration décorative */}
+          <div className="relative mx-auto w-full max-w-md lg:max-w-none" aria-hidden="true">
+            <div className="absolute -inset-4 rounded-[2rem] bg-gradient-to-tr from-blue-300/40 via-blue-100/20 to-transparent blur-2xl" />
+
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-blue-900/10">
+              <div className="flex items-center gap-1.5 border-b border-slate-100 bg-slate-50 px-4 py-3">
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="ml-3 text-[11px] font-medium text-slate-500">atelier-niamey</span>
+              </div>
+              <pre className="overflow-hidden p-5 font-mono text-[12.5px] leading-7 text-slate-700">
+                <code>
+                  <span className="block"><span className="text-blue-600">$</span> git clone la-cellule/atelier-git</span>
+                  <span className="block text-slate-400">Clonage terminé.</span>
+                  <span className="block"><span className="text-blue-600">$</span> git checkout -b ma-premiere-contribution</span>
+                  <span className="block"><span className="text-blue-600">$</span> git push origin ma-premiere-contribution</span>
+                  <span className="block text-emerald-600">✓ Contribution envoyée. Bienvenue !</span>
+                </code>
+              </pre>
+            </div>
+
+            <div className="absolute -right-2 -top-5 flex items-center gap-2.5 rounded-xl bg-white px-3.5 py-2.5 shadow-lg ring-1 ring-slate-200 animate-float-slow motion-reduce:animate-none sm:-right-5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                <Calendar className="h-4 w-4" />
+              </span>
+              <span>
+                <span className="block text-xs font-bold text-slate-900">Ateliers mensuels</span>
+                <span className="block text-[11px] text-slate-500">En présentiel à Niamey</span>
+              </span>
+            </div>
+
+            <div className="absolute -bottom-6 -left-2 flex items-center gap-2.5 rounded-xl bg-white px-3.5 py-2.5 shadow-lg ring-1 ring-slate-200 sm:-left-6">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                <FileText className="h-4 w-4" />
+              </span>
+              <span>
+                <span className="block text-xs font-bold text-slate-900">Fiches hors ligne</span>
+                <span className="block text-[11px] text-slate-500">Moins de 50 Ko</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <main className="relative z-10 flex-1">
+        {/* ============================ Chiffres clés ============================ */}
+        <section id="chiffres" className="-mt-14 scroll-mt-24 sm:-mt-20">
+          <div className={containerClass}>
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-700 via-blue-800 to-blue-950 px-6 py-10 shadow-2xl shadow-blue-900/25 sm:px-10">
+              <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-blue-400/20 blur-3xl" />
+              <dl className="relative grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-4 lg:gap-x-0 lg:divide-x lg:divide-white/10">
+                {stats.map((stat) => (
+                  <div key={stat.label} className="flex flex-col gap-1 text-center lg:px-6">
+                    <dd className="order-1 text-4xl font-extrabold tabular-nums tracking-tight text-white sm:text-5xl">{stat.value}</dd>
+                    <dt className="order-2 mt-1 text-sm font-semibold text-blue-50">{stat.label}</dt>
+                    <p className="order-3 hidden text-xs leading-snug text-blue-200 sm:block">{stat.sub}</p>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
         </section>
 
-        {/* ========================================================
-            4. SECTION COMMENT ÇA FONCTIONNE (ÉTAPES ANIMÉES)
-            ======================================================== */}
-        <section id="fonctionnement" className="w-full scroll-mt-24">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-            <div className="text-center max-w-2xl mx-auto space-y-2">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold uppercase tracking-wider">
-                Guide d'Utilisation
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                Comment fonctionne la plateforme La Cellule ?
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                De votre inscription gratuite jusqu’à la maîtrise concrète du code et l'insertion professionnelle : découvrez notre parcours étape par étape.
-              </p>
-            </div>
+        {/* ========================== Comment ça marche ========================== */}
+        <section id="fonctionnement" className="scroll-mt-24 py-20 sm:py-28">
+          <div className={`${containerClass} grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16`}>
+            <div className="lg:sticky lg:top-28 lg:self-start">
+              <SectionHeading
+                align="left"
+                title="Comment fonctionne la plateforme La Cellule ?"
+                description="De votre inscription gratuite jusqu’à la maîtrise concrète du code et l’insertion professionnelle : découvrez notre parcours étape par étape."
+              />
 
-            {/* Steps Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {howItWorksSteps.map((item, idx) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={idx}
-                    className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between space-y-4 group cursor-default"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="w-9 h-9 rounded-xl bg-blue-600 text-white font-mono font-black text-xs flex items-center justify-center shadow-xs group-hover:scale-110 group-hover:bg-blue-700 transition-all duration-300">
-                          {item.step}
-                        </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 group-hover:bg-blue-100 transition-colors">
-                          {item.badge}
-                        </span>
-                      </div>
-
-                      <h3 className="font-bold text-sm sm:text-base text-slate-900 leading-snug group-hover:text-blue-600 transition-colors">
-                        {item.title}
-                      </h3>
-
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {item.desc}
-                      </p>
-                    </div>
-
-                    <div className="pt-3 border-t border-slate-100 flex items-center gap-2 text-[11px] font-bold text-blue-700">
-                      <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 group-hover:scale-110 transition-transform" />
-                      <span>{item.highlight}</span>
-                    </div>
-                  </div>
-                );
-              })}
-
-              {/* 6th Card : Call to action directly */}
-              <div className="p-6 rounded-3xl bg-gradient-to-br from-blue-600 to-blue-800 text-white shadow-md hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between space-y-6 group">
-                <div className="space-y-3">
-                  <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center text-white group-hover:scale-110 transition-transform">
-                    <Sparkles className="w-5 h-5" />
-                  </div>
-                  <h3 className="font-bold text-lg sm:text-xl text-white">
-                    Prêt à commencer l'expérience ?
-                  </h3>
-                  <p className="text-xs text-blue-100 leading-relaxed">
-                    L'inscription est immédiate. Connectez-vous dès maintenant pour configurer votre profil et rejoindre le réseau.
-                  </p>
-                </div>
-
+              <div className="mt-8 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-800 p-6 text-white shadow-xl shadow-blue-900/20">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15">
+                  <Sparkles className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h3 className="mt-4 text-lg font-bold">Prêt à commencer l’expérience ?</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-blue-100">
+                  L’inscription est immédiate. Connectez-vous dès maintenant pour configurer votre profil et rejoindre le réseau.
+                </p>
                 <button
-                  onClick={() => setActiveTab('register')}
-                  className="w-full py-3 rounded-xl bg-white text-blue-700 hover:bg-blue-50 hover:shadow-md font-bold text-xs transition shadow-xs text-center hover:scale-102 cursor-pointer"
+                  type="button"
+                  onClick={() => goToTab('register')}
+                  className={`mt-5 w-full rounded-xl bg-white px-4 py-3 text-sm font-bold text-blue-700 transition hover:bg-blue-50 ${focusRing}`}
                 >
                   Rejoindre La Cellule Niger
                 </button>
               </div>
             </div>
-          </div>
-        </section>
 
-        {/* ========================================================
-            5. LES 3 PILIERS (ATELIERS, MENTORAT, OPEN SOURCE)
-            ======================================================== */}
-        <section id="piliers" className="w-full scroll-mt-24">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="text-center max-w-2xl mx-auto space-y-2">
-              <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                Pourquoi Rejoindre La Cellule ?
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
-                Un écosystème conçu pour faire émerger l'excellence tech locale
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500">
-                Une approche pragmatique adaptée aux défis de connectivité, d'énergie et de matériel au Sahel.
-              </p>
-            </div>
+            <ol className="space-y-8">
+              {howItWorksSteps.map((step, index) => {
+                const Icon = step.icon;
+                const isLast = index === howItWorksSteps.length - 1;
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {pillars.map((p, idx) => {
-                const Icon = p.icon;
                 return (
-                  <div
-                    key={idx}
-                    className="p-6 rounded-3xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-xl hover:-translate-y-1.5 transition-all duration-300 flex flex-col justify-between space-y-4 group cursor-default"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 group-hover:scale-110 group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                          {p.badge}
+                  <li key={step.title} className="relative flex gap-5">
+                    {!isLast && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-8 left-[1.375rem] top-12 w-px bg-gradient-to-b from-blue-300 to-blue-100"
+                      />
+                    )}
+                    <span className="relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white text-blue-600 shadow-sm ring-1 ring-blue-200">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+
+                    <div className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow duration-200 hover:shadow-md">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <span className="text-xs font-semibold text-blue-600">Étape {index + 1}</span>
+                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-100">
+                          {step.badge}
                         </span>
                       </div>
-                      <h3 className="font-bold text-base text-slate-900 group-hover:text-blue-600 transition-colors">
-                        {p.title}
-                      </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed">
-                        {p.desc}
+                      <h3 className="mt-2 text-base font-bold text-slate-900">{step.title}</h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{step.desc}</p>
+                      <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                        <CheckCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        {step.highlight}
                       </p>
                     </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </section>
 
-                    <button
-                      onClick={() => setActiveTab('register')}
-                      className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 pt-2 border-t border-slate-100 group/btn cursor-pointer"
-                    >
-                      <span>Participer</span>
-                      <ChevronRight className="w-3.5 h-3.5 group-hover/btn:translate-x-1 transition-transform" />
-                    </button>
-                  </div>
+        {/* ================================ Piliers ================================ */}
+        <section id="piliers" className="scroll-mt-24 bg-slate-50 py-20 sm:py-28">
+          <div className={`${containerClass} space-y-12`}>
+            <SectionHeading
+              title="Un écosystème conçu pour faire émerger l’excellence tech locale"
+              description="Une approche pragmatique adaptée aux défis de connectivité, d’énergie et de matériel au Sahel."
+            />
+
+            <div className="grid gap-5 lg:grid-cols-3 lg:grid-rows-2">
+              {/* Pilier principal */}
+              {(() => {
+                const main = pillars[0];
+                const MainIcon = main.icon;
+                return (
+                  <article className="relative flex flex-col overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 to-blue-800 p-7 text-white shadow-xl shadow-blue-900/15 lg:row-span-2">
+                    <Terminal className="pointer-events-none absolute -bottom-8 -right-8 h-48 w-48 text-white/10" aria-hidden="true" />
+                    <span className="inline-flex w-fit rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">{main.badge}</span>
+                    <span className="mt-6 flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15">
+                      <MainIcon className="h-6 w-6" aria-hidden="true" />
+                    </span>
+                    <h3 className="mt-5 text-2xl font-bold leading-snug">{main.title}</h3>
+                    <p className="mt-3 text-sm leading-relaxed text-blue-100">{main.desc}</p>
+                    <ul className="mt-5 flex flex-wrap gap-2">
+                      {workshopTopics.map((topic) => (
+                        <li key={topic} className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-medium ring-1 ring-inset ring-white/20">
+                          {topic}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-auto pt-8">
+                      <button
+                        type="button"
+                        onClick={() => goToTab('register')}
+                        className={`group inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-blue-700 transition hover:bg-blue-50 ${focusRing}`}
+                      >
+                        Participer
+                        <ChevronRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })()}
+
+              {/* Piliers secondaires */}
+              {pillars.slice(1).map((pillar) => {
+                const Icon = pillar.icon;
+                return (
+                  <article
+                    key={pillar.title}
+                    className="group flex flex-col gap-5 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm transition-shadow duration-200 hover:shadow-lg sm:flex-row sm:items-start lg:col-span-2"
+                  >
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 ring-1 ring-blue-100 transition-colors group-hover:bg-blue-600 group-hover:text-white">
+                      <Icon className="h-6 w-6" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <h3 className="text-lg font-bold text-slate-900">{pillar.title}</h3>
+                        <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-100">
+                          {pillar.badge}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm leading-relaxed text-slate-600">{pillar.desc}</p>
+                      <button
+                        type="button"
+                        onClick={() => goToTab('register')}
+                        className={`group/btn mt-4 inline-flex items-center gap-1 rounded text-sm font-bold text-blue-600 transition-colors hover:text-blue-800 ${focusRing}`}
+                      >
+                        Participer
+                        <ChevronRight className="h-4 w-4 transition-transform group-hover/btn:translate-x-0.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </article>
                 );
               })}
             </div>
           </div>
         </section>
 
-        {/* ========================================================
-            6. FOIRE AUX QUESTIONS (F.A.Q INTERACTIVE)
-            ======================================================== */}
-        <section id="faq" className="w-full scroll-mt-24">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <div className="text-center max-w-2xl mx-auto space-y-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                Foire Aux Questions
-              </span>
-              <h3 className="text-xl sm:text-2xl font-bold text-slate-900">
-                Tout comprendre sur La Cellule
-              </h3>
-            </div>
+        {/* ============================== Témoignages ============================== */}
+        <section className="py-20 sm:py-28">
+          <div className={`${containerClass} space-y-12`}>
+            <SectionHeading title="Ce que disent nos membres à travers le Niger" />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {platformFaqs.map((faq, i) => {
-                const isExpanded = activeFaq === i;
+            <div className="grid gap-5 lg:grid-cols-5">
+              {testimonials.map((t, index) => {
+                const featured = index === 0;
+                return (
+                  <figure
+                    key={t.author}
+                    className={`flex flex-col justify-between gap-8 rounded-3xl p-7 sm:p-8 ${
+                      featured
+                        ? 'bg-blue-50/70 ring-1 ring-blue-100 lg:col-span-3 lg:row-span-2'
+                        : 'border border-slate-200 bg-white shadow-sm lg:col-span-2'
+                    }`}
+                  >
+                    <blockquote
+                      className={
+                        featured
+                          ? 'border-l-4 border-blue-500 pl-5 text-lg font-medium leading-relaxed text-slate-900 sm:text-xl'
+                          : 'text-sm leading-relaxed text-slate-700'
+                      }
+                    >
+                      « {t.quote} »
+                    </blockquote>
+                    <figcaption className="flex items-center gap-3">
+                      <span
+                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-xs font-bold text-white"
+                        aria-hidden="true"
+                      >
+                        {initials(t.author)}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-slate-900">{t.author}</span>
+                        <span className="block text-xs text-slate-500">{t.role}</span>
+                      </span>
+                      <span className="rounded-lg bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-700 ring-1 ring-slate-200">
+                        {t.city}
+                      </span>
+                    </figcaption>
+                  </figure>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* ================================== FAQ ================================== */}
+        <section id="faq" className="scroll-mt-24 bg-slate-50 py-20 sm:py-28">
+          <div className="mx-auto w-full max-w-3xl space-y-10 px-4 sm:px-6 lg:px-8">
+            <SectionHeading title="Tout comprendre sur La Cellule" />
+
+            <div className="space-y-3">
+              {platformFaqs.map((faq, index) => {
+                const isOpen = activeFaq === index;
                 return (
                   <div
-                    key={i}
-                    onClick={() => setActiveFaq(isExpanded ? null : i)}
-                    className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 hover:border-blue-300 hover:bg-white hover:shadow-md transition-all duration-300 space-y-2 cursor-pointer group"
+                    key={faq.q}
+                    className={`rounded-2xl border bg-white transition-colors duration-200 ${
+                      isOpen ? 'border-blue-300 shadow-sm' : 'border-slate-200 hover:border-blue-200'
+                    }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <h4 className="font-bold text-sm text-slate-900 flex items-start gap-2 group-hover:text-blue-600 transition-colors">
-                        <HelpCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
-                        <span>{faq.q}</span>
-                      </h4>
-                      <ChevronDown className={`w-4 h-4 text-slate-400 group-hover:text-blue-600 shrink-0 transition-transform duration-200 ${
-                        isExpanded ? 'rotate-180 text-blue-600' : ''
-                      }`} />
+                    <h3>
+                      <button
+                        type="button"
+                        id={`faq-button-${index}`}
+                        aria-expanded={isOpen}
+                        aria-controls={`faq-panel-${index}`}
+                        onClick={() => setActiveFaq(isOpen ? null : index)}
+                        className={`flex w-full items-center justify-between gap-4 rounded-2xl px-5 py-4 text-left ${focusRing}`}
+                      >
+                        <span className="text-sm font-semibold text-slate-900 sm:text-base">{faq.q}</span>
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                            isOpen ? 'rotate-180 text-blue-600' : 'text-slate-400'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    </h3>
+                    <div
+                      id={`faq-panel-${index}`}
+                      role="region"
+                      aria-labelledby={`faq-button-${index}`}
+                      aria-hidden={!isOpen}
+                      className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none ${
+                        isOpen ? '[grid-template-rows:1fr]' : '[grid-template-rows:0fr]'
+                      }`}
+                    >
+                      <div className="overflow-hidden">
+                        <p className="px-5 pb-5 text-sm leading-relaxed text-slate-600">{faq.a}</p>
+                      </div>
                     </div>
-                    <p className={`text-xs text-slate-600 leading-relaxed pl-6 transition-all duration-200 ${
-                      isExpanded ? 'block animate-step-slide' : 'block sm:line-clamp-2'
-                    }`}>
-                      {faq.a}
-                    </p>
                   </div>
                 );
               })}
@@ -586,86 +794,92 @@ export const LandingView: React.FC = () => {
           </div>
         </section>
 
-        {/* ========================================================
-            7. TÉMOIGNAGES DES MEMBRES
-            ======================================================== */}
-        <section className="w-full">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <div className="text-center max-w-2xl mx-auto space-y-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                Témoignages
-              </span>
-              <h3 className="text-xl sm:text-2xl font-bold text-slate-900">
-                Ce que disent nos membres à travers le Niger
-              </h3>
-            </div>
+        {/* ============================== Appel final ============================== */}
+        <section className="py-20 sm:py-28">
+          <div className={containerClass}>
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-700 via-blue-800 to-blue-950 px-6 py-14 text-center text-white shadow-2xl shadow-blue-900/25 sm:px-12 sm:py-16">
+              <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 h-72 w-72 rounded-full bg-blue-400/20 blur-3xl" />
+              <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -right-16 h-80 w-80 rounded-full bg-indigo-400/20 blur-3xl animate-float-slow motion-reduce:animate-none" />
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {testimonials.map((t, i) => (
-                <div
-                  key={i}
-                  className="p-6 rounded-3xl bg-slate-50 border border-slate-200 hover:border-blue-300 hover:bg-white hover:shadow-md hover:-translate-y-1 transition-all duration-300 space-y-4 shadow-2xs flex flex-col justify-between group cursor-default"
-                >
-                  <p className="text-xs sm:text-sm text-slate-700 italic leading-relaxed group-hover:text-slate-900 transition-colors">
-                    « {t.quote} »
-                  </p>
-                  <div className="flex items-center justify-between border-t border-slate-200/80 pt-3 text-xs">
-                    <div>
-                      <div className="font-bold text-slate-900">{t.author}</div>
-                      <div className="text-[11px] text-slate-500">{t.role}</div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-white text-[11px] font-semibold text-blue-700 border border-slate-200 group-hover:border-blue-300 transition-colors">
-                      {t.city}
-                    </span>
-                  </div>
+              <div className="relative mx-auto max-w-2xl space-y-6">
+                <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold ring-1 ring-inset ring-white/20">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Rejoignez l’aventure technologique nigérienne
                 </div>
-              ))}
-            </div>
-          </div>
-        </section>
 
-        {/* ========================================================
-            8. BANNIÈRE FINALE AVEC ANIMATION AURA
-            ======================================================== */}
-        <section className="w-full">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 text-white p-8 sm:p-12 text-center space-y-6 shadow-xl relative overflow-hidden">
-              {/* Ambient animated aura */}
-              <div className="absolute -right-20 -bottom-20 w-80 h-80 bg-blue-600/20 rounded-full blur-3xl pointer-events-none animate-float-slow" />
-              
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-600 text-white text-xs font-bold shadow-xs">
-                <Sparkles className="w-3.5 h-3.5 animate-spin-slow" />
-                <span>Rejoignez l'aventure technologique nigérienne</span>
-              </div>
+                <h2 className="text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">
+                  Prêt à accélérer votre parcours dans l’informatique ?
+                </h2>
 
-              <h2 className="text-2xl sm:text-4xl font-black text-white max-w-2xl mx-auto leading-tight">
-                Prêt à accélérer votre parcours dans l'informatique ?
-              </h2>
+                <p className="text-sm leading-relaxed text-blue-100 sm:text-base">
+                  Créez votre profil en 1 minute. Accédez à l’agenda complet des ateliers, aux fiches de cours hors ligne et au
+                  forum d’entraide Fada Tech dès l’ouverture officielle.
+                </p>
 
-              <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto leading-relaxed">
-                Créez votre profil en 1 minute. Accédez à l'agenda complet des ateliers, aux fiches de cours hors-ligne et au forum d'entraide Fada Tech dès l'ouverture officielle.
-              </p>
-
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2 relative z-10">
-                <button
-                  onClick={() => setActiveTab('register')}
-                  className="w-full sm:w-auto px-8 py-3.5 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs hover:shadow-lg hover:scale-105 transition-all duration-200 cursor-pointer"
-                >
-                  Créer mon Compte Gratuitement
-                </button>
-                <button
-                  onClick={() => setActiveTab('login')}
-                  className="w-full sm:w-auto px-7 py-3.5 rounded-xl font-bold text-xs bg-slate-800 text-white hover:bg-slate-700 border border-slate-700 hover:scale-105 transition-all duration-200 cursor-pointer"
-                >
-                  Se Connecter
-                </button>
+                <div className="flex flex-col items-center justify-center gap-3 pt-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => goToTab('register')}
+                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-7 py-3 text-sm font-bold text-blue-700 shadow-lg transition duration-200 hover:-translate-y-0.5 hover:bg-blue-50 motion-reduce:transform-none sm:w-auto ${focusRing}`}
+                  >
+                    <UserPlus className="h-4 w-4" aria-hidden="true" />
+                    Créer mon compte gratuitement
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => goToTab('login')}
+                    className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-7 py-3 text-sm font-bold text-white ring-1 ring-inset ring-white/30 transition duration-200 hover:-translate-y-0.5 hover:bg-white/10 motion-reduce:transform-none sm:w-auto ${focusRing}`}
+                  >
+                    <LogIn className="h-4 w-4" aria-hidden="true" />
+                    Se connecter
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </section>
-
       </main>
 
+      {/* ================================ Pied de page ================================ */}
+      <footer className="border-t border-slate-200 bg-slate-50">
+        <div className={`${containerClass} flex flex-col gap-8 py-10 md:flex-row md:items-start md:justify-between`}>
+          <div className="max-w-xs space-y-3">
+            <div className="flex items-center gap-3">
+              <BrandMark />
+              <Wordmark showTagline={false} />
+            </div>
+            <p className="text-sm leading-relaxed text-slate-500">
+              Une communauté bénévole d’informaticiens du Niger : ateliers, mentorat et projets open source.
+            </p>
+          </div>
+
+          <nav aria-label="Pied de page" className="flex flex-wrap gap-x-8 gap-y-3 text-sm font-medium text-slate-600">
+            {navLinks.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => goToSection(id)}
+                className={`rounded transition-colors hover:text-blue-700 ${focusRing}`}
+              >
+                {label}
+              </button>
+            ))}
+            <button type="button" onClick={() => goToTab('login')} className={`rounded transition-colors hover:text-blue-700 ${focusRing}`}>
+              Se connecter
+            </button>
+            <button type="button" onClick={() => goToTab('register')} className={`rounded transition-colors hover:text-blue-700 ${focusRing}`}>
+              S’inscrire
+            </button>
+          </nav>
+        </div>
+
+        <div className="border-t border-slate-200">
+          <div className={`${containerClass} flex items-center justify-between gap-4 py-4 text-xs text-slate-500`}>
+            <span>© {new Date().getFullYear()} La Cellule Niger. Tous droits réservés.</span>
+            <FlagStripe />
+          </div>
+        </div>
+      </footer>
     </div>
   );
 };
