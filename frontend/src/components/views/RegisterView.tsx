@@ -81,9 +81,9 @@ export const RegisterView: React.FC = () => {
 
   const techProfiles = [
     'Développeur Full Stack',
-    'Développeur Frontend (React / Vue / Web)',
-    'Développeur Backend (Python / Django / Node / PHP)',
-    'Développeur Mobile (Flutter / Android)',
+    'Développeur Frontend',
+    'Développeur Backend',
+    'Développeur Mobile',
     'Étudiant en Informatique / Génie Logiciel',
     'DevOps & Administrateur Systèmes Linux',
     'Designer UI/UX & Graphiste',
