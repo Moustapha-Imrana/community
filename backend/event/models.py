@@ -10,6 +10,8 @@ class CommunityEvent(models.Model):
     category = models.CharField(max_length=50)
     summary = models.TextField()
     description = models.TextField()
+    prerequisites = models.TextField(blank=True, null=True, help_text="Un prérequis par ligne")
+    materials_provided = models.TextField(blank=True, null=True, help_text="Un élément par ligne")
     location = models.CharField(max_length=255)
     city = models.CharField(max_length=100)
     date = models.DateField()

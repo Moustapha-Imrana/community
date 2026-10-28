@@ -49,8 +49,9 @@ export const EventsView: React.FC = () => {
             maxAttendees: ev.max_attendees !== undefined ? ev.max_attendees : ev.maxAttendees,
             currentAttendees: ev.current_attendees !== undefined ? ev.current_attendees : ev.currentAttendees,
             waitingListCount: ev.waiting_list_count !== undefined ? ev.waiting_list_count : (ev.waitingListCount || 0),
-            prerequisites: ev.prerequisites || ['Ordinateur portable chargé', 'Motivation et curiosité tech'],
-            materialsProvided: ev.materialsProvided || ['Support de présentation PDF', 'Café et rafraîchissements offerts']
+            // Lecture dynamique des nouveaux champs textuels convertis en tableaux pour les listes à puces
+            prerequisites: ev.prerequisites ? ev.prerequisites.split('\n').filter((p: string) => p.trim() !== '') : [],
+            materialsProvided: ev.materials_provided ? ev.materials_provided.split('\n').filter((m: string) => m.trim() !== '') : []
           }));
           setEvents(formattedEvents);
         } else {
@@ -343,7 +344,7 @@ END:VCALENDAR`;
                     </div>
                     <div className="flex items-center gap-2">
                       <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                      <span>{event.location} - {event.city}</span>
+                      <span>{event.location}, {event.city}</span>
                     </div>
                   </div>
 
@@ -430,7 +431,7 @@ END:VCALENDAR`;
                     {event.title}
                   </h4>
                   <p className="text-xs text-slate-600">
-                    {event.location} - {event.city}
+                    {event.location}, {event.city}
                   </p>
                   <div className="pt-1 flex items-center gap-3">
                     <button
@@ -496,25 +497,29 @@ END:VCALENDAR`;
               </div>
             )}
 
-            {/* Prerequisites & Materials */}
+            {/* Prerequisites & Materials dynamiques depuis le backend */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <span className="font-bold text-slate-900 block">Prérequis conseillés :</span>
-                <ul className="list-disc list-inside space-y-1 text-slate-600">
-                  {selectedEventModal.prerequisites?.map((p, i) => (
-                    <li key={i}>{p}</li>
-                  ))}
-                </ul>
-              </div>
+              {selectedEventModal.prerequisites && selectedEventModal.prerequisites.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <span className="font-bold text-slate-900 block">Prérequis conseillés :</span>
+                  <ul className="list-disc list-inside space-y-1 text-slate-600">
+                    {selectedEventModal.prerequisites.map((p, i) => (
+                      <li key={i}>{p}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
-                <span className="font-bold text-slate-900 block">Fourni sur place :</span>
-                <ul className="list-disc list-inside space-y-1 text-slate-600">
-                  {selectedEventModal.materialsProvided?.map((m, i) => (
-                    <li key={i}>{m}</li>
-                  ))}
-                </ul>
-              </div>
+              {selectedEventModal.materialsProvided && selectedEventModal.materialsProvided.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
+                  <span className="font-bold text-slate-900 block">Fourni sur place :</span>
+                  <ul className="list-disc list-inside space-y-1 text-slate-600">
+                    {selectedEventModal.materialsProvided.map((m, i) => (
+                      <li key={i}>{m}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
@@ -562,7 +567,7 @@ END:VCALENDAR`;
                 {registrationModalEvent.title}
               </div>
               <div className="text-slate-500">
-                {registrationModalEvent.date} à {registrationModalEvent.time} - {registrationModalEvent.location}
+                {registrationModalEvent.date} à {registrationModalEvent.time} — {registrationModalEvent.location}
               </div>
             </div>
 

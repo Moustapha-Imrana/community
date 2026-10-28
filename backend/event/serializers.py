@@ -14,6 +14,8 @@ class CommunityEventSerializer(serializers.ModelSerializer):
             "category",
             "summary",
             "description",
+            "prerequisites",
+            "materials_provided",
             "location",
             "city",
             "date",
