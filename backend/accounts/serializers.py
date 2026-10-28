@@ -86,20 +86,30 @@ class RegisterSerializer(EmailValidationMixin, serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        # Les validateurs de mot de passe peuvent comparer avec les autres champs
-        # (similarité avec le nom, l'email...), d'où l'instance temporaire.
         candidate = User(**{k: v for k, v in attrs.items() if k != "password"})
         try:
             validate_password(attrs["password"], user=candidate)
-        except Exception as exc:  # DjangoValidationError
+        except Exception as exc:
             raise serializers.ValidationError({"password": list(exc.messages)})
         return attrs
 
     def create(self, validated_data):
         password = validated_data.pop("password")
-        # Si pas de username fourni → on prend l'email
         validated_data["username"] = validated_data.get("username") or validated_data["email"]
         return User.objects.create_user(password=password, **validated_data)
+
+
+class LoginSerializer(serializers.Serializer):
+    email_or_username = serializers.CharField(help_text="Email ou nom d'utilisateur")
+    password = serializers.CharField(write_only=True, style={"input_type": "password"})
+
+class GoogleLoginSerializer(serializers.Serializer):
+    credential = serializers.CharField(help_text="Google ID Token / Credential")
+
+
+class GithubLoginSerializer(serializers.Serializer):
+    code = serializers.CharField(help_text="Code d'autorisation GitHub")
+    agree_terms = serializers.BooleanField(required=False, default=True)
 
 
 class ChangePasswordSerializer(serializers.Serializer):

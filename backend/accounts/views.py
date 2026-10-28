@@ -13,6 +13,9 @@ from .serializers import (
     ChangePasswordSerializer,
     RegisterSerializer,
     UserSerializer,
+    LoginSerializer,
+    GoogleLoginSerializer,
+    GithubLoginSerializer,
     RequestPasswordResetSerializer,
     VerifyOTPSerializer,
     ResetPasswordSerializer,
@@ -44,9 +47,10 @@ class RegisterView(generics.CreateAPIView):
     )
 
 
-class LoginView(APIView):
+class LoginView(generics.GenericAPIView):
   """Connexion par email ou username : une requête SQL, un seul hash."""
 
+  serializer_class = LoginSerializer
   permission_classes = [permissions.AllowAny]
   throttle_scope = "login"
 
@@ -67,7 +71,6 @@ class LoginView(APIView):
     user = User.objects.filter(**lookup).first()
 
     if user is None:
-      # Hash factice : égalise le temps de réponse (anti-énumération de comptes).
       User().set_password(password)
     elif user.check_password(password) and user.is_active:
       token, _ = Token.objects.get_or_create(user=user)
@@ -83,6 +86,24 @@ class LoginView(APIView):
         {"error": "Identifiants incorrects."},
         status=status.HTTP_400_BAD_REQUEST,
     )
+
+
+class GoogleLoginView(generics.GenericAPIView):
+    """Connexion / Inscription via Google."""
+    serializer_class = GoogleLoginSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        return Response({"message": "Endpoint Google"}, status=status.HTTP_200_OK)
+
+
+class GithubLoginView(generics.GenericAPIView):
+    """Connexion / Inscription via GitHub."""
+    serializer_class = GithubLoginSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        return Response({"message": "Endpoint GitHub"}, status=status.HTTP_200_OK)
 
 
 class LogoutView(APIView):
@@ -102,29 +123,27 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
 
   serializer_class = UserSerializer
   permission_classes = [permissions.IsAuthenticated]
-  parser_classes = [JSONParser, MultiPartParser, FormParser]  # multipart pour l'avatar
+  parser_classes = [JSONParser, MultiPartParser, FormParser]
 
   def get_object(self):
     return self.request.user
 
 
-class ChangePasswordView(APIView):
+class ChangePasswordView(generics.GenericAPIView):
   """Changement de mot de passe : exige l'ancien, renouvelle le token."""
 
+  serializer_class = ChangePasswordSerializer
   permission_classes = [permissions.IsAuthenticated]
   throttle_scope = "password"
 
   def post(self, request):
-    serializer = ChangePasswordSerializer(
-        data=request.data, context={"request": request}
-    )
+    serializer = self.get_serializer(data=request.data)
     serializer.is_valid(raise_exception=True)
 
     user = request.user
     user.set_password(serializer.validated_data["new_password"])
     user.save(update_fields=["password"])
 
-    # Invalide l'ancien token (potentiellement volé) et en émet un nouveau.
     Token.objects.filter(user=user).delete()
     token = Token.objects.create(user=user)
     return Response(
@@ -132,36 +151,34 @@ class ChangePasswordView(APIView):
         status=status.HTTP_200_OK,
     )
     
-class RequestPasswordResetView(APIView):
+class RequestPasswordResetView(generics.GenericAPIView):
     """Étape 1 : envoie un code OTP par email via Resend."""
 
+    serializer_class = RequestPasswordResetSerializer
     permission_classes = [permissions.AllowAny]
     throttle_scope = "password_reset"
 
     def post(self, request):
-        serializer = RequestPasswordResetSerializer(data=request.data)
+        serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
 
         user = User.objects.filter(email__iexact=email).first()
 
-        # Toujours renvoyer le même message (anti-énumération)
         if user is None:
             return Response(
                 {"message": "Si un compte existe avec cet email, un code a été envoyé."},
                 status=status.HTTP_200_OK,
             )
 
-        # Invalide les anciens codes
         PasswordResetOTP.objects.filter(user=user, is_used=False).update(is_used=True)
 
         code = PasswordResetOTP.generate_code()
         PasswordResetOTP.objects.create(user=user, code=code)
 
-        # Envoi via Resend
         try:
             resend.Emails.send({
-                "from": settings.RESEND_FROM_EMAIL,  # ex: "La Cellule <noreply@ton-domaine.com>"
+                "from": settings.RESEND_FROM_EMAIL,
                 "to": [email],
                 "subject": "Code de réinitialisation – La Cellule Niger",
                 "html": f"""
@@ -192,14 +209,15 @@ class RequestPasswordResetView(APIView):
         )
 
 
-class VerifyOTPView(APIView):
+class VerifyOTPView(generics.GenericAPIView):
     """Étape 2 : vérifie que le code OTP est correct."""
 
+    serializer_class = VerifyOTPSerializer
     permission_classes = [permissions.AllowAny]
     throttle_scope = "password_reset"
 
     def post(self, request):
-        serializer = VerifyOTPSerializer(data=request.data)
+        serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
         code = serializer.validated_data["code"]
@@ -230,14 +248,15 @@ class VerifyOTPView(APIView):
         )
 
 
-class ResetPasswordView(APIView):
+class ResetPasswordView(generics.GenericAPIView):
     """Étape 3 : change le mot de passe avec le code OTP."""
 
+    serializer_class = ResetPasswordSerializer
     permission_classes = [permissions.AllowAny]
     throttle_scope = "password_reset"
 
     def post(self, request):
-        serializer = ResetPasswordSerializer(data=request.data)
+        serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         email = serializer.validated_data["email"]
@@ -264,15 +283,12 @@ class ResetPasswordView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Change le mot de passe
         user.set_password(new_password)
         user.save(update_fields=["password"])
 
-        # Marque le code comme utilisé
         otp.is_used = True
         otp.save(update_fields=["is_used"])
 
-        # Invalide tous les tokens existants
         Token.objects.filter(user=user).delete()
 
         return Response(
