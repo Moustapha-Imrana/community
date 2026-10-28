@@ -1,5 +1,8 @@
+import secrets
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
+from datetime import timedelta
 
 class User(AbstractUser):
   # Email unique et obligatoire : indispensable pour le login par email.
@@ -66,3 +69,23 @@ class User(AbstractUser):
   def __str__(self):
     full_name = f"{self.first_name} {self.last_name}".strip() or self.username
     return f"{full_name} ({self.email}) - {self.title}"
+
+class PasswordResetOTP(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="password_otps")
+    code = models.CharField(max_length=6)
+    created_at = models.DateTimeField(auto_now_add=True)
+    is_used = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def is_valid(self):
+        """Le code est valable 10 minutes et non utilisé."""
+        return (
+            not self.is_used
+            and self.created_at >= timezone.now() - timedelta(minutes=10)
+        )
+
+    @staticmethod
+    def generate_code():
+        return f"{secrets.randbelow(10**6):06d}"

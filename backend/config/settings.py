@@ -66,11 +66,14 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework.authtoken',
     'drf_yasg',
+    
+    'corsheaders',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',   # doit être le plus haut possible
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -115,7 +118,11 @@ REST_FRAMEWORK = {
         'register': '10/hour',
         'password': '5/hour',
         'google': '10/min',
+        'password_reset': '5/hour',
     },
+    'DEFAULT_RENDERER_CLASSES': [
+        'api.renderers.StandardJSONRenderer',
+    ],
 }
 
 SWAGGER_SETTINGS = {
@@ -187,3 +194,16 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+RESEND_API_KEY = os.environ.get('RESEND_API_KEY')
+RESEND_FROM_EMAIL = "La Cellule <onboarding@resend.dev>"  # doit être un domaine vérifié sur Resend
+
+CORS_ALLOWED_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
+
+# Ou pour le développement uniquement :
+# CORS_ALLOW_ALL_ORIGINS = True
+
+CORS_ALLOW_CREDENTIALS = True   # utile si tu envoies des cookies plus tard

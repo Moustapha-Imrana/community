@@ -11,6 +11,9 @@ from accounts.views import (
     LogoutView,
     RegisterView,
     UserProfileView,
+    RequestPasswordResetView,
+    VerifyOTPView,
+    ResetPasswordView,
 )
 
 schema_view = get_schema_view(
@@ -33,6 +36,9 @@ urlpatterns = [
     path("logout/", LogoutView.as_view(), name="api_logout"),
     path("profile/", UserProfileView.as_view(), name="api_profile"),
     path("change-password/", ChangePasswordView.as_view(), name="api_change_password"),
+    path("password-reset/request/", RequestPasswordResetView.as_view(), name="api_password_reset_request"),
+    path("password-reset/verify/", VerifyOTPView.as_view(), name="api_password_reset_verify"),
+    path("password-reset/confirm/", ResetPasswordView.as_view(), name="api_password_reset_confirm"),
     
     # Google OAuth2 login
     path("google/", GoogleLoginView.as_view(), name="api_google_login"),

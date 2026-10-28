@@ -1,0 +1,117 @@
+import React, { useEffect, useState } from 'react';
+import { useApp } from '../../context/AppContext';
+import { authService } from '../../services/authService';
+import { Loader2, CheckCircle, XCircle } from 'lucide-react';
+
+export const GithubCallbackView: React.FC = () => {
+  const { loginWithToken, setActiveTab, showToast } = useApp();
+  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
+  const [message, setMessage] = useState('Connexion avec GitHub en cours...');
+
+  useEffect(() => {
+    const handleCallback = async () => {
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const code = urlParams.get('code');
+        const error = urlParams.get('error');
+
+        if (error) {
+          setStatus('error');
+          setMessage('Autorisation GitHub refusée.');
+          showToast('Connexion GitHub annulée.', 'error');
+          setTimeout(() => setActiveTab('login'), 2500);
+          return;
+        }
+
+        if (!code) {
+          setStatus('error');
+          setMessage('Code GitHub manquant.');
+          showToast('Code d\'autorisation manquant.', 'error');
+          setTimeout(() => setActiveTab('login'), 2500);
+          return;
+        }
+
+        const res = await authService.githubLogin(code, true);
+
+        if ((res.code === 200 || res.code === 201) && res.data) {
+          loginWithToken(res.data.token, res.data.user);
+
+          setStatus('success');
+          setMessage(
+            res.data.created
+              ? 'Compte créé avec succès via GitHub !'
+              : 'Connexion GitHub réussie !'
+          );
+
+          showToast(
+            res.data.created
+              ? 'Compte créé avec GitHub !'
+              : 'Connexion GitHub réussie !',
+            'success'
+          );
+
+          // Nettoie l'URL puis redirige
+          window.history.replaceState({}, document.title, '/');
+          setTimeout(() => setActiveTab('dashboard'), 1200);
+        } else {
+          const errorMsg =
+            (res.data as any)?.error ||
+            res.message ||
+            'Erreur lors de la connexion GitHub.';
+
+          setStatus('error');
+          setMessage(errorMsg);
+          showToast(errorMsg, 'error');
+          setTimeout(() => setActiveTab('login'), 3000);
+        }
+      } catch (err) {
+        console.error(err);
+        setStatus('error');
+        setMessage('Impossible de contacter le serveur.');
+        showToast('Erreur réseau. Réessaie plus tard.', 'error');
+        setTimeout(() => setActiveTab('login'), 3000);
+      }
+    };
+
+    handleCallback();
+  }, [loginWithToken, setActiveTab, showToast]);
+
+  return (
+    <div className="min-h-dvh w-full flex items-center justify-center bg-gradient-to-br from-blue-50/70 via-white to-slate-50">
+      <div className="max-w-md w-full mx-4 p-8 rounded-3xl border border-blue-100 bg-white shadow-xl shadow-blue-900/5 text-center space-y-6">
+        <div className="flex justify-center">
+          {status === 'loading' && (
+            <div className="w-16 h-16 rounded-full bg-blue-50 border border-blue-200 flex items-center justify-center">
+              <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+            </div>
+          )}
+          {status === 'success' && (
+            <div className="w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+              <CheckCircle className="w-8 h-8 text-emerald-600" />
+            </div>
+          )}
+          {status === 'error' && (
+            <div className="w-16 h-16 rounded-full bg-red-50 border border-red-200 flex items-center justify-center">
+              <XCircle className="w-8 h-8 text-red-600" />
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <h1 className="text-xl font-black text-slate-900">
+            {status === 'loading' && 'Connexion en cours...'}
+            {status === 'success' && 'Succès !'}
+            {status === 'error' && 'Erreur'}
+          </h1>
+          <p className="text-sm text-slate-500">{message}</p>
+        </div>
+
+        {status === 'loading' && (
+          <p className="text-xs text-slate-400">
+            Finalisation de votre connexion GitHub...
+          </p>
+        )}
+      </div>
+    </div>
+  );
+};

@@ -1,640 +1,158 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import {
-  UserProfile,
-  CommunityEvent,
-  EventRegistration,
-  CertificateData,
-  CommunityProject,
-  Partner,
-  NewsArticle,
-  TrainingResource,
-  ForumQuestion,
-  WorkshopPollOption
-} from '../types';
-import {
-  INITIAL_EVENTS,
-  INITIAL_USERS,
-  INITIAL_PROJECTS,
-  INITIAL_PARTNERS,
-  INITIAL_NEWS,
-  INITIAL_TRAINING_RESOURCES,
-  INITIAL_FORUM_QUESTIONS,
-  INITIAL_WORKSHOP_POLL
-} from '../data/mockData';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  ReactNode,
+} from 'react';
+import { ApiResponse } from '../lib/apiClient';
+import { authService, User } from '../services/authService';
+
+type Tab =
+  | 'landing'
+  | 'login'
+  | 'register'
+  | 'dashboard'
+  | 'profile'
+  | 'settings'
+  | string;
+
+interface Toast {
+  message: string;
+  type: 'success' | 'error' | 'info';
+}
 
 interface AppContextType {
-  // Appearance & Mobile Network modes
-  theme: 'light' | 'dark';
-  toggleTheme: () => void;
-  solarMode: boolean;
-  toggleSolarMode: () => void;
-  dataSaver: boolean;
-  toggleDataSaver: () => void;
-  isOnline: boolean;
-  dataSavedKb: number;
-
-  // Active navigation
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
-
-  // Global search modal
-  isSearchOpen: boolean;
-  setIsSearchOpen: (open: boolean) => void;
-
-  // Certificate generator modal
-  certificateModalData: CertificateData | null;
-  setCertificateModalData: (data: CertificateData | null) => void;
-
-  // Events & Registration
-  events: CommunityEvent[];
-  registrations: EventRegistration[];
-  registerForEvent: (eventId: string, attendee?: { name: string; email: string; phone: string }) => { success: boolean; message: string; ticketCode?: string };
-  cancelRegistration: (registrationId: string) => void;
-
-  // Users & Members
-  users: UserProfile[];
-  currentUser: UserProfile;
-  setCurrentUser: (user: UserProfile) => void;
-  submitMembership: (data: Partial<UserProfile>) => { success: boolean; message: string };
-  toggleTalentDirectoryConsent: (consent: boolean) => void;
-
-  // Resources, Projects, Partners, News
-  projects: CommunityProject[];
-  partners: Partner[];
-  news: NewsArticle[];
-  trainingResources: TrainingResource[];
-
-  // Forum Q&A
-  forumQuestions: ForumQuestion[];
-  addForumQuestion: (title: string, content: string, tags: string[]) => void;
-  upvoteForumQuestion: (id: string) => void;
-
-  // Workshop Topic Poll
-  workshopPoll: WorkshopPollOption[];
-  votePollOption: (id: string) => void;
-  hasVotedPoll: boolean;
-
-  // Authentication & Session
+  // Auth
+  user: User | null;
+  token: string | null;
   isAuthenticated: boolean;
-  login: (email: string, password?: string) => { success: boolean; message: string };
-  register: (data: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    password?: string;
-    title: string;
-    city: string;
-    phone?: string;
-    role?: string;
-  }) => { success: boolean; message: string };
-  logout: () => void;
+  isLoading: boolean;
 
-  // Feedback notifications
-  toastMessage: string | null;
-  showToast: (msg: string) => void;
+  loginWithToken: (token: string, user: User) => void;
+  logout: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+
+  // Navigation
+  activeTab: Tab;
+  setActiveTab: (tab: Tab) => void;
+
+  // Toast
+  toast: Toast | null;
+  showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
+  hideToast: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<Tab>('landing');
+  const [toast, setToast] = useState<Toast | null>(null);
+
+  // Charger l'état d'authentification au démarrage
   useEffect(() => {
-    localStorage.removeItem('lacellule_jobs');
-  }, []);
+    const initAuth = async () => {
+      const savedToken = localStorage.getItem('token');
+      const savedUser = localStorage.getItem('user');
 
-  // Theme state: defaults to clean light/white theme
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const saved = localStorage.getItem('lacellule_theme');
-    return (saved as 'light' | 'dark') || 'light';
-  });
+      if (savedToken && savedUser) {
+        try {
+          setToken(savedToken);
+          setUser(JSON.parse(savedUser));
 
-  const [solarMode, setSolarMode] = useState<boolean>(() => {
-    return localStorage.getItem('lacellule_solar') === 'true';
-  });
-
-  const [dataSaver, setDataSaver] = useState<boolean>(() => {
-    return localStorage.getItem('lacellule_datasaver') === 'true';
-  });
-
-  const [isOnline, setIsOnline] = useState<boolean>(navigator.onLine);
-  const [dataSavedKb, setDataSavedKb] = useState<number>(() => {
-    return parseInt(localStorage.getItem('lacellule_datasaved_kb') || '420', 10);
-  });
-
-  // Authentication state
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    return localStorage.getItem('lacellule_auth') === 'true';
-  });
-
-  const [users, setUsers] = useState<UserProfile[]>(() => {
-    const saved = localStorage.getItem('lacellule_users');
-    return saved ? JSON.parse(saved) : INITIAL_USERS;
-  });
-
-  const [currentUser, setCurrentUser] = useState<UserProfile>(() => {
-    const saved = localStorage.getItem('lacellule_current_user');
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        // fallback
-      }
-    }
-    return INITIAL_USERS[0];
-  });
-
-  const getInitialTabFromLocation = (): string => {
-    if (typeof window === 'undefined') return 'landing';
-    const path = window.location.pathname.replace(/^\/|\/$/g, '').toLowerCase();
-    const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-    const target = path || hash;
-    const auth = localStorage.getItem('lacellule_auth') === 'true';
-
-    if (target === 'login') return 'login';
-    if (target === 'register') return 'register';
-    if (target === 'landing') return 'landing';
-
-    // If not authenticated, always direct to landing page first
-    if (!auth) {
-      return 'landing';
-    }
-
-    if (['home', 'about', 'poles', 'events', 'trainings', 'talents', 'projects', 'partners', 'news', 'contact', 'join', 'member', 'forum', 'poll', 'simulator', 'challenge', 'messages', 'gallery'].includes(target)) {
-      return target;
-    }
-    return 'home';
-  };
-
-  const [activeTab, setActiveTabState] = useState<string>(getInitialTabFromLocation);
-
-  const setActiveTab = (tab: string) => {
-    setActiveTabState(tab);
-    if (typeof window !== 'undefined') {
-      const targetPath = (tab === 'home' || tab === 'landing') ? '/' : `/${tab}`;
-      if (window.location.pathname !== targetPath) {
-        window.history.pushState({ tab }, '', targetPath);
-      }
-    }
-  };
-
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
-  const [certificateModalData, setCertificateModalData] = useState<CertificateData | null>(null);
-
-  // Community data with localStorage persistence
-  const [events, setEvents] = useState<CommunityEvent[]>(() => {
-    const saved = localStorage.getItem('lacellule_events');
-    return saved ? JSON.parse(saved) : INITIAL_EVENTS;
-  });
-
-  const [registrations, setRegistrations] = useState<EventRegistration[]>(() => {
-    const saved = localStorage.getItem('lacellule_registrations');
-    if (saved) return JSON.parse(saved);
-    return [
-      {
-        id: 'reg-001',
-        eventId: 'evt-001',
-        userId: 'usr-001',
-        userName: 'Ibrahim Salifou',
-        userEmail: 'ibrahim.salifou@lacellule.ne',
-        userPhone: '+227 96 12 34 56',
-        registeredAt: '2026-10-18T10:00:00Z',
-        status: 'confirmed',
-        attended: true,
-        ticketCode: 'CEL-GIT01'
-      }
-    ];
-  });
-
-  // Forum Q&A state
-  const [forumQuestions, setForumQuestions] = useState<ForumQuestion[]>(() => {
-    const saved = localStorage.getItem('lacellule_forum');
-    return saved ? JSON.parse(saved) : INITIAL_FORUM_QUESTIONS;
-  });
-
-  // Poll state
-  const [workshopPoll, setWorkshopPoll] = useState<WorkshopPollOption[]>(() => {
-    const saved = localStorage.getItem('lacellule_poll');
-    return saved ? JSON.parse(saved) : INITIAL_WORKSHOP_POLL;
-  });
-
-  const [hasVotedPoll, setHasVotedPoll] = useState<boolean>(() => {
-    return localStorage.getItem('lacellule_has_voted_poll') === 'true';
-  });
-
-  // Sync with DOM
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('lacellule_theme', theme);
-  }, [theme]);
-
-  useEffect(() => {
-    const body = document.body;
-    if (solarMode) {
-      body.classList.add('solar-mode');
-    } else {
-      body.classList.remove('solar-mode');
-    }
-    localStorage.setItem('lacellule_solar', String(solarMode));
-  }, [solarMode]);
-
-  useEffect(() => {
-    const body = document.body;
-    if (dataSaver) {
-      body.classList.add('data-saver-mode');
-    } else {
-      body.classList.remove('data-saver-mode');
-    }
-    localStorage.setItem('lacellule_datasaver', String(dataSaver));
-  }, [dataSaver]);
-
-  // Online / offline listeners
-  useEffect(() => {
-    const handleOnline = () => {
-      setIsOnline(true);
-      showToast('Connexion rétablie !');
-    };
-    const handleOffline = () => {
-      setIsOnline(false);
-      showToast('Mode hors-ligne actif. Données en cache local.');
-    };
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
-  // Listen to browser forward/back and manual URL navigation
-  useEffect(() => {
-    const handleUrlChange = () => {
-      const tabFromUrl = getInitialTabFromLocation();
-      setActiveTabState(tabFromUrl);
-    };
-
-    window.addEventListener('popstate', handleUrlChange);
-    window.addEventListener('hashchange', handleUrlChange);
-
-    return () => {
-      window.removeEventListener('popstate', handleUrlChange);
-      window.removeEventListener('hashchange', handleUrlChange);
-    };
-  }, []);
-
-  // Sync to local storage
-  useEffect(() => {
-    localStorage.setItem('lacellule_events', JSON.stringify(events));
-  }, [events]);
-
-  useEffect(() => {
-    localStorage.setItem('lacellule_users', JSON.stringify(users));
-  }, [users]);
-
-  useEffect(() => {
-    localStorage.setItem('lacellule_registrations', JSON.stringify(registrations));
-  }, [registrations]);
-
-  useEffect(() => {
-    localStorage.setItem('lacellule_forum', JSON.stringify(forumQuestions));
-  }, [forumQuestions]);
-
-  useEffect(() => {
-    localStorage.setItem('lacellule_poll', JSON.stringify(workshopPoll));
-  }, [workshopPoll]);
-
-  const toggleTheme = () => {
-    setTheme(prev => (prev === 'light' ? 'dark' : 'light'));
-  };
-
-  const toggleSolarMode = () => {
-    setSolarMode(prev => {
-      const next = !prev;
-      showToast(next ? 'Mode Plein Soleil (Contraste Sahel) activé' : 'Mode Plein Soleil désactivé');
-      return next;
-    });
-  };
-
-  const toggleDataSaver = () => {
-    setDataSaver(prev => {
-      const next = !prev;
-      if (next) {
-        setDataSavedKb(k => {
-          const updated = k + 150;
-          localStorage.setItem('lacellule_datasaved_kb', String(updated));
-          return updated;
-        });
-        showToast('Mode Éco Données (3G) activé : bande passante préservée');
-      } else {
-        showToast('Mode standard réactivé');
-      }
-      return next;
-    });
-  };
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => {
-      setToastMessage(prev => (prev === msg ? null : prev));
-    }, 3800);
-  };
-
-  const registerForEvent = (eventId: string, attendee?: { name: string; email: string; phone: string }) => {
-    const targetEvent = events.find(e => e.id === eventId);
-    if (!targetEvent) return { success: false, message: 'Événement introuvable.' };
-
-    const emailToUse = attendee ? attendee.email.trim().toLowerCase() : currentUser.email.toLowerCase();
-    const existing = registrations.find(r => r.eventId === eventId && r.userEmail.toLowerCase() === emailToUse);
-    if (existing) {
-      return { success: false, message: 'Vous êtes déjà inscrit(e) à cet événement avec cette adresse.' };
-    }
-
-    const isFull = targetEvent.currentAttendees >= targetEvent.maxAttendees;
-    const regStatus = isFull ? 'waiting' : 'confirmed';
-    const randCode = 'CEL-' + Math.random().toString(36).substring(2, 8).toUpperCase();
-
-    const newReg: EventRegistration = {
-      id: 'reg-' + Date.now(),
-      eventId,
-      userId: currentUser.id,
-      userName: attendee ? attendee.name : `${currentUser.firstName} ${currentUser.lastName}`,
-      userEmail: emailToUse,
-      userPhone: attendee ? attendee.phone : currentUser.phone,
-      registeredAt: new Date().toISOString(),
-      status: regStatus,
-      attended: false,
-      ticketCode: randCode
-    };
-
-    setRegistrations(prev => [newReg, ...prev]);
-
-    setEvents(prev =>
-      prev.map(evt => {
-        if (evt.id === eventId) {
-          if (!isFull) {
-            return { ...evt, currentAttendees: evt.currentAttendees + 1 };
+          // Optionnel mais recommandé : vérifier que le token est encore valide
+          // en récupérant le profil
+          const res = await authService.getProfile();
+          if (res.code === 200 && res.data) {
+            setUser(res.data);
+            localStorage.setItem('user', JSON.stringify(res.data));
           } else {
-            return { ...evt, waitingListCount: evt.waitingListCount + 1 };
+            // Token invalide → on nettoie
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            setToken(null);
+            setUser(null);
           }
+        } catch {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          setToken(null);
+          setUser(null);
         }
-        return evt;
-      })
-    );
-
-    const msg = isFull
-      ? `Jauge atteinte : Vous êtes inscrit(e) sur LISTE D'ATTENTE (Billet ${randCode}). Vous serez contacté(e) en cas de désistement.`
-      : `Inscription confirmée ! Votre code d'émargement est : ${randCode}. Un e-mail de rappel a été programmé.`;
-
-    showToast(msg);
-    return { success: true, message: msg, ticketCode: randCode };
-  };
-
-  const cancelRegistration = (registrationId: string) => {
-    const reg = registrations.find(r => r.id === registrationId);
-    if (!reg) return;
-
-    setRegistrations(prev => prev.filter(r => r.id !== registrationId));
-    setEvents(prev =>
-      prev.map(evt => {
-        if (evt.id === reg.eventId && reg.status === 'confirmed') {
-          return { ...evt, currentAttendees: Math.max(0, evt.currentAttendees - 1) };
-        }
-        return evt;
-      })
-    );
-    showToast('Votre inscription a bien été annulée. La place a été libérée.');
-  };
-
-  const submitMembership = (data: Partial<UserProfile>) => {
-    const newId = 'usr-' + Date.now();
-    const newUser: UserProfile = {
-      id: newId,
-      firstName: data.firstName || 'Nouveau',
-      lastName: data.lastName || 'Membre',
-      email: data.email || `membre_${Date.now()}@lacellule.ne`,
-      phone: data.phone || '+227 90 00 00 00',
-      city: data.city || 'Niamey',
-      title: data.title || 'Passionné d’informatique',
-      bio: data.bio || '',
-      skills: data.skills && data.skills.length > 0 ? data.skills : ['Informatique générale'],
-      githubUrl: data.githubUrl || '',
-      linkedinUrl: data.linkedinUrl || '',
-      role: 'member',
-      status: 'pending',
-      isInTalentDirectory: data.isInTalentDirectory ?? false,
-      joinedAt: new Date().toISOString().split('T')[0],
-      completedSteps: {
-        registered: true,
-        validated: false,
-        firstWorkshopAttended: false,
-        firstProjectSubmitted: false,
-        mentorRole: false
       }
+
+      setIsLoading(false);
     };
 
-    setUsers(prev => [newUser, ...prev]);
-    setCurrentUser(newUser);
-    showToast('Candidature soumise avec succès ! Un administrateur va valider votre dossier.');
-    return {
-      success: true,
-      message: 'Votre adhésion a été enregistrée en attente de validation par le bureau.'
-    };
+    initAuth();
+  }, []);
+
+  const loginWithToken = (newToken: string, newUser: User) => {
+    localStorage.setItem('token', newToken);
+    localStorage.setItem('user', JSON.stringify(newUser));
+    setToken(newToken);
+    setUser(newUser);
   };
 
-  const toggleTalentDirectoryConsent = (consent: boolean) => {
-    setCurrentUser(prev => ({ ...prev, isInTalentDirectory: consent }));
-    setUsers(prev =>
-      prev.map(u => (u.id === currentUser.id ? { ...u, isInTalentDirectory: consent } : u))
-    );
-    showToast(
-      consent
-        ? 'Votre profil est désormais visible dans l’Annuaire des Talents'
-        : 'Votre profil a été retiré de l’Annuaire public'
-    );
-  };
-
-  // Forum Q&A actions
-  const addForumQuestion = (title: string, content: string, tags: string[]) => {
-    const newQ: ForumQuestion = {
-      id: 'faq-' + Date.now(),
-      title,
-      authorName: `${currentUser.firstName} ${currentUser.lastName}`,
-      authorCity: currentUser.city,
-      authorRole: currentUser.title || 'Membre La Cellule',
-      date: new Date().toISOString().split('T')[0],
-      content,
-      answersCount: 0,
-      upvotes: 1,
-      isResolved: false,
-      tags: tags.length > 0 ? tags : ['Général']
-    };
-    setForumQuestions(prev => [newQ, ...prev]);
-    showToast('Votre question a été publiée sur la Fada Tech !');
-  };
-
-  const upvoteForumQuestion = (id: string) => {
-    setForumQuestions(prev =>
-      prev.map(q => (q.id === id ? { ...q, upvotes: q.upvotes + 1 } : q))
-    );
-    showToast('Vote enregistré ! (+1)');
-  };
-
-  // Poll voting
-  const votePollOption = (id: string) => {
-    if (hasVotedPoll) {
-      showToast('Vous avez déjà voté pour le thème de ce mois.');
-      return;
+  const logout = async () => {
+    try {
+      if (token) {
+        await authService.logout();
+      }
+    } catch (error) {
+      // On déconnecte quand même côté front même si le backend échoue
+      console.error('Erreur lors du logout backend:', error);
+    } finally {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      setToken(null);
+      setUser(null);
+      setActiveTab('landing');
+      showToast('Déconnexion réussie', 'success');
     }
-    setWorkshopPoll(prev =>
-      prev.map(opt => (opt.id === id ? { ...opt, votes: opt.votes + 1 } : opt))
-    );
-    setHasVotedPoll(true);
-    localStorage.setItem('lacellule_has_voted_poll', 'true');
-    showToast('Votre vote pour le prochain atelier a été comptabilisé ! Merci pour votre participation.');
   };
 
-  // Authentication actions
-  const login = (email: string, password?: string): { success: boolean; message: string } => {
-    const trimmedEmail = email.trim().toLowerCase();
-    const foundUser = users.find(u => u.email.toLowerCase() === trimmedEmail);
-    const userToLogin: UserProfile = foundUser || {
-      id: `usr-${Date.now()}`,
-      firstName: email.split('@')[0].split('.')[0] ? (email.split('@')[0].split('.')[0].charAt(0).toUpperCase() + email.split('@')[0].split('.')[0].slice(1)) : 'Membre',
-      lastName: email.split('@')[0].split('.')[1] ? (email.split('@')[0].split('.')[1].charAt(0).toUpperCase() + email.split('@')[0].split('.')[1].slice(1)) : 'LaCellule',
-      email: trimmedEmail,
-      phone: '+227 90 00 00 00',
-      city: 'Niamey',
-      title: 'Informaticien Membre',
-      bio: 'Membre actif de la communauté La Cellule Niger.',
-      skills: ['Informatique', 'Développement Web'],
-      role: 'member',
-      status: 'active',
-      isInTalentDirectory: true,
-      joinedAt: new Date().toISOString().split('T')[0],
-      completedSteps: {
-        registered: true,
-        validated: true,
-        firstWorkshopAttended: false,
-        firstProjectSubmitted: false,
-        mentorRole: false
+  const refreshProfile = async () => {
+    try {
+      const res: ApiResponse<User> = await authService.getProfile();
+
+      if (res.code === 200 && res.data) {
+        setUser(res.data);
+        localStorage.setItem('user', JSON.stringify(res.data));
       }
-    };
-
-    setIsAuthenticated(true);
-    setCurrentUser(userToLogin);
-    localStorage.setItem('lacellule_auth', 'true');
-    localStorage.setItem('lacellule_current_user', JSON.stringify(userToLogin));
-    setActiveTab('home');
-    showToast(`Bienvenue ${userToLogin.firstName} ! Accès complet au site débloqué.`);
-    return { success: true, message: 'Connexion réussie !' };
-  };
-
-  const register = (data: {
-    firstName: string;
-    lastName: string;
-    email: string;
-    password?: string;
-    title: string;
-    city: string;
-    phone?: string;
-    role?: string;
-  }): { success: boolean; message: string } => {
-    const trimmedEmail = data.email.trim().toLowerCase();
-    const existing = users.find(u => u.email.toLowerCase() === trimmedEmail);
-    if (existing) {
-      return { success: false, message: 'Cet email est déjà associé à un compte. Veuillez vous connecter.' };
+    } catch (error) {
+      console.error('Impossible de rafraîchir le profil', error);
     }
-
-    const newUser: UserProfile = {
-      id: `usr-${Date.now()}`,
-      firstName: data.firstName.trim(),
-      lastName: data.lastName.trim(),
-      email: trimmedEmail,
-      phone: data.phone?.trim() || '+227 90 00 00 00',
-      city: data.city || 'Niamey',
-      title: data.title.trim() || 'Développeur / Informaticien',
-      bio: `Membre enthousiaste basé à ${data.city || 'Niamey'}.`,
-      skills: ['Développement', 'Open Source', 'Sahel Tech'],
-      role: (data.role as any) || 'member',
-      status: 'active',
-      isInTalentDirectory: true,
-      joinedAt: new Date().toISOString().split('T')[0],
-      completedSteps: {
-        registered: true,
-        validated: true,
-        firstWorkshopAttended: false,
-        firstProjectSubmitted: false,
-        mentorRole: false
-      }
-    };
-
-    const updatedUsers = [newUser, ...users];
-    setUsers(updatedUsers);
-    localStorage.setItem('lacellule_users', JSON.stringify(updatedUsers));
-
-    setIsAuthenticated(true);
-    setCurrentUser(newUser);
-    localStorage.setItem('lacellule_auth', 'true');
-    localStorage.setItem('lacellule_current_user', JSON.stringify(newUser));
-    setActiveTab('home');
-    showToast(`Félicitations ${newUser.firstName} ! Votre compte a été créé. Bienvenue sur La Cellule !`);
-    return { success: true, message: 'Compte créé avec succès !' };
   };
 
-  const logout = () => {
-    setIsAuthenticated(false);
-    localStorage.removeItem('lacellule_auth');
-    localStorage.removeItem('lacellule_current_user');
-    setActiveTab('landing');
-    showToast('Vous avez été déconnecté.');
+  const showToast = (
+    message: string,
+    type: 'success' | 'error' | 'info' = 'info'
+  ) => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
   };
+
+  const hideToast = () => setToast(null);
 
   return (
     <AppContext.Provider
       value={{
-        theme,
-        toggleTheme,
-        solarMode,
-        toggleSolarMode,
-        dataSaver,
-        toggleDataSaver,
-        isOnline,
-        dataSavedKb,
+        user,
+        token,
+        isAuthenticated: !!token && !!user,
+        isLoading,
+        loginWithToken,
+        logout,
+        refreshProfile,
         activeTab,
         setActiveTab,
-        isSearchOpen,
-        setIsSearchOpen,
-        certificateModalData,
-        setCertificateModalData,
-        events,
-        registrations,
-        registerForEvent,
-        cancelRegistration,
-        users,
-        currentUser,
-        setCurrentUser,
-        submitMembership,
-        toggleTalentDirectoryConsent,
-        projects: INITIAL_PROJECTS,
-        partners: INITIAL_PARTNERS,
-        news: INITIAL_NEWS,
-        trainingResources: INITIAL_TRAINING_RESOURCES,
-        forumQuestions,
-        addForumQuestion,
-        upvoteForumQuestion,
-        workshopPoll,
-        votePollOption,
-        hasVotedPoll,
-        isAuthenticated,
-        login,
-        register,
-        logout,
-        toastMessage,
-        showToast
+        toast,
+        showToast,
+        hideToast,
       }}
     >
       {children}
@@ -645,7 +163,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 export const useApp = () => {
   const context = useContext(AppContext);
   if (!context) {
-    throw new Error('useApp must be used within an AppProvider');
+    throw new Error('useApp doit être utilisé à l’intérieur de <AppProvider>');
   }
   return context;
 };
