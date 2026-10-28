@@ -1,0 +1,99 @@
+import requests
+from cachecontrol import CacheControl
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from google.auth.exceptions import TransportError
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
+from rest_framework import permissions, status
+from rest_framework.authtoken.models import Token
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .serializers import UserSerializer
+
+User = get_user_model()
+
+# Session HTTP avec cache : les certificats publics de Google ne sont
+# téléchargés qu'une fois (et rafraîchis selon leurs en-têtes de cache).
+_google_request = google_requests.Request(
+    session=CacheControl(requests.session())
+)
+
+
+class GoogleLoginView(APIView):
+  """Connexion / inscription via Google (ID token envoyé par le front)."""
+
+  permission_classes = [permissions.AllowAny]
+  throttle_scope = "google"
+
+  def post(self, request):
+    credential = request.data.get("credential")
+    if not credential:
+      return Response(
+          {"error": "Jeton Google manquant."},
+          status=status.HTTP_400_BAD_REQUEST,
+      )
+
+    try:
+      # Vérifie la signature, l'expiration et l'audience (notre Client ID).
+      info = id_token.verify_oauth2_token(
+          credential, _google_request, settings.GOOGLE_CLIENT_ID
+      )
+    except ValueError:
+      return Response(
+          {"error": "Jeton Google invalide."},
+          status=status.HTTP_400_BAD_REQUEST,
+      )
+    except TransportError:
+      return Response(
+          {"error": "Google est injoignable, réessayez."},
+          status=status.HTTP_503_SERVICE_UNAVAILABLE,
+      )
+
+    # Sans email vérifié, lier à un compte existant serait dangereux.
+    if not info.get("email_verified"):
+      return Response(
+          {"error": "Email Google non vérifié."},
+          status=status.HTTP_400_BAD_REQUEST,
+      )
+
+    email = info["email"].strip().lower()
+    user = User.objects.filter(email__iexact=email).first()
+    created = False
+
+    if user is None:
+      if not request.data.get("agree_terms"):
+        return Response(
+            {
+                "error": "Vous devez accepter la charte pour créer un compte.",
+                "code": "terms_required",
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+      with transaction.atomic():
+        user = User(
+            username=email,
+            email=email,
+            first_name=info.get("given_name", ""),
+            last_name=info.get("family_name", ""),
+            agree_terms=True,
+        )
+        user.set_unusable_password()
+        user.save()
+      created = True
+    elif not user.is_active:
+      return Response(
+          {"error": "Compte désactivé."}, status=status.HTTP_400_BAD_REQUEST
+      )
+
+    token, _ = Token.objects.get_or_create(user=user)
+    return Response(
+        {
+            "token": token.key,
+            "user": UserSerializer(user, context={"request": request}).data,
+            "created": created,
+        },
+        status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+    )

@@ -1,0 +1,114 @@
+import requests
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.db import transaction
+from rest_framework import permissions, status
+from rest_framework.authtoken.models import Token
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .serializers import UserSerializer
+
+User = get_user_model()
+
+GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"
+GITHUB_USER_URL = "https://api.github.com/user"
+GITHUB_EMAILS_URL = "https://api.github.com/user/emails"
+HTTP_TIMEOUT = 10  # secondes : ne jamais appeler un service externe sans timeout
+
+# Une session réutilise la connexion TLS entre les appels : plus rapide.
+_session = requests.Session()
+
+
+def _error(message, http_status=status.HTTP_400_BAD_REQUEST, **extra):
+  return Response({"error": message, **extra}, status=http_status)
+
+
+class GithubLoginView(APIView):
+  """Connexion / inscription via GitHub (flux OAuth avec code d'autorisation)."""
+
+  permission_classes = [permissions.AllowAny]
+  throttle_scope = "github"
+
+  def post(self, request):
+    code = request.data.get("code")
+    if not code:
+      return _error("Code GitHub manquant.")
+
+    try:
+      # 1. Échange du code (usage unique) contre un access token.
+      token_res = _session.post(
+          GITHUB_TOKEN_URL,
+          data={
+              "client_id": settings.GITHUB_CLIENT_ID,
+              "client_secret": settings.GITHUB_CLIENT_SECRET,
+              "code": code,
+              "redirect_uri": settings.GITHUB_REDIRECT_URI,
+          },
+          headers={"Accept": "application/json"},
+          timeout=HTTP_TIMEOUT,
+      )
+      access_token = token_res.json().get("access_token")
+      if not access_token:
+        return _error("Code GitHub invalide ou expiré.")
+
+      # 2. Profil et emails de l'utilisateur.
+      headers = {
+          "Authorization": f"Bearer {access_token}",
+          "Accept": "application/vnd.github+json",
+      }
+      profile = _session.get(GITHUB_USER_URL, headers=headers, timeout=HTTP_TIMEOUT).json()
+      emails = _session.get(GITHUB_EMAILS_URL, headers=headers, timeout=HTTP_TIMEOUT).json()
+    except (requests.RequestException, ValueError):
+      return _error(
+          "GitHub est injoignable, réessayez.",
+          status.HTTP_503_SERVICE_UNAVAILABLE,
+      )
+
+    if not isinstance(emails, list):
+      return _error("Impossible de lire l'email GitHub.")
+
+    # Seul un email vérifié permet de lier un compte existant sans risque.
+    verified = [e for e in emails if e.get("verified")]
+    primary = next((e for e in verified if e.get("primary")), None)
+    chosen = primary or (verified[0] if verified else None)
+    if not chosen:
+      return _error("Aucun email vérifié sur votre compte GitHub.")
+
+    email = chosen["email"].strip().lower()
+    user = User.objects.filter(email__iexact=email).first()
+    created = False
+
+    if user is None:
+      if not request.data.get("agree_terms"):
+        return _error(
+            "Vous devez accepter la charte pour créer un compte.",
+            code="terms_required",
+        )
+      full_name = (profile.get("name") or "").strip()
+      first_name, _, last_name = full_name.partition(" ")
+      with transaction.atomic():
+        user = User(
+            username=email,
+            email=email,
+            first_name=first_name,
+            last_name=last_name,
+            github_url=profile.get("html_url") or "",
+            bio=profile.get("bio") or "",
+            agree_terms=True,
+        )
+        user.set_unusable_password()
+        user.save()
+      created = True
+    elif not user.is_active:
+      return _error("Compte désactivé.")
+
+    token, _ = Token.objects.get_or_create(user=user)
+    return Response(
+        {
+            "token": token.key,
+            "user": UserSerializer(user, context={"request": request}).data,
+            "created": created,
+        },
+        status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+    )

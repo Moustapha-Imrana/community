@@ -1,0 +1,114 @@
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from rest_framework import serializers
+
+User = get_user_model()
+
+PROFILE_FIELDS = [
+    "id",
+    "username",
+    "email",
+    "first_name",
+    "last_name",
+    "title",
+    "city",
+    "phone",
+    "agree_terms",
+    "bio",
+    "github_url",
+    "linkedin_url",
+    "website",
+    "skills",
+    "avatar",
+    "is_mentor",
+]
+
+
+class EmailValidationMixin:
+  """Email normalisé en minuscules + unicité insensible à la casse."""
+
+  def validate_email(self, value):
+    value = value.strip().lower()
+    qs = User.objects.filter(email__iexact=value)
+    if self.instance is not None:
+      qs = qs.exclude(pk=self.instance.pk)
+    if qs.exists():
+      raise serializers.ValidationError("Un compte existe déjà avec cet email.")
+    return value
+
+
+class UserSerializer(EmailValidationMixin, serializers.ModelSerializer):
+  """Lecture et mise à jour du profil (aucun mot de passe ici)."""
+
+  class Meta:
+    model = User
+    fields = PROFILE_FIELDS
+    read_only_fields = ["id", "agree_terms"]
+
+
+class RegisterSerializer(EmailValidationMixin, serializers.ModelSerializer):
+  """Inscription : seul endroit où le mot de passe est accepté à la création."""
+
+  password = serializers.CharField(
+      write_only=True, style={"input_type": "password"}
+  )
+
+  class Meta:
+    model = User
+    fields = [
+        "id",
+        "username",
+        "email",
+        "password",
+        "first_name",
+        "last_name",
+        "title",
+        "city",
+        "phone",
+        "agree_terms",
+    ]
+    read_only_fields = ["id"]
+    extra_kwargs = {
+        "email": {"required": True},
+        "username": {"required": False, "allow_blank": True},
+    }
+
+  def validate_username(self, value):
+    if value and User.objects.filter(username__iexact=value).exists():
+      raise serializers.ValidationError("Ce nom d'utilisateur est déjà pris.")
+    return value
+
+  def validate_agree_terms(self, value):
+    if not value:
+      raise serializers.ValidationError("Vous devez accepter la charte.")
+    return value
+
+  def validate(self, attrs):
+    # Les validateurs de mot de passe peuvent comparer avec les autres champs
+    # (similarité avec le nom, l'email...), d'où l'instance temporaire.
+    candidate = User(**{k: v for k, v in attrs.items() if k != "password"})
+    try:
+      validate_password(attrs["password"], user=candidate)
+    except Exception as exc:  # DjangoValidationError
+      raise serializers.ValidationError({"password": list(exc.messages)})
+    return attrs
+
+  def create(self, validated_data):
+    password = validated_data.pop("password")
+    validated_data["username"] = validated_data.get("username") or validated_data["email"]
+    # create_user : un seul INSERT, mot de passe haché.
+    return User.objects.create_user(password=password, **validated_data)
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+  old_password = serializers.CharField(write_only=True)
+  new_password = serializers.CharField(write_only=True)
+
+  def validate_old_password(self, value):
+    if not self.context["request"].user.check_password(value):
+      raise serializers.ValidationError("Ancien mot de passe incorrect.")
+    return value
+
+  def validate_new_password(self, value):
+    validate_password(value, user=self.context["request"].user)
+    return value
