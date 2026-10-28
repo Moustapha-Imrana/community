@@ -25,11 +25,11 @@ interface Toast {
 interface AppContextType {
   // Auth
   user: User | null;
-  token: string | null;
+  accessToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
 
-  loginWithToken: (token: string, user: User) => void;
+  loginWithTokens: (access: string, refresh: string, user: User) => void;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 
@@ -47,69 +47,82 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>('landing');
   const [toast, setToast] = useState<Toast | null>(null);
 
+  const clearSession = () => {
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('refresh_token');
+    localStorage.removeItem('user');
+    setAccessToken(null);
+    setUser(null);
+  };
+
   // Charger l'état d'authentification au démarrage
   useEffect(() => {
-    const initAuth = async () => {
-      const savedToken = localStorage.getItem('token');
-      const savedUser = localStorage.getItem('user');
+    let cancelled = false;
 
-      if (savedToken && savedUser) {
-        try {
-          setToken(savedToken);
-          setUser(JSON.parse(savedUser));
-
-          // Optionnel mais recommandé : vérifier que le token est encore valide
-          // en récupérant le profil
-          const res = await authService.getProfile();
-          if (res.code === 200 && res.data) {
-            setUser(res.data);
-            localStorage.setItem('user', JSON.stringify(res.data));
-          } else {
-            // Token invalide → on nettoie
-            localStorage.removeItem('token');
-            localStorage.removeItem('user');
-            setToken(null);
-            setUser(null);
-          }
-        } catch {
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
-          setToken(null);
-          setUser(null);
-        }
-      }
-
+    const savedAccess = localStorage.getItem('access_token');
+    if (!savedAccess) {
       setIsLoading(false);
+      return;
+    }
+
+    let savedUser: User | null = null;
+    try {
+      savedUser = JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      savedUser = null;
+    }
+
+    setAccessToken(savedAccess);
+    setUser(savedUser);
+    if (savedUser) setIsLoading(false);
+
+    const validate = async () => {
+      try {
+        const res = await authService.getProfile();
+        if (cancelled) return;
+
+        if (res.code === 200 && res.data) {
+          setUser(res.data);
+          localStorage.setItem('user', JSON.stringify(res.data));
+        } else if (res.code === 401) {
+          clearSession();
+        }
+      } catch (error) {
+        console.warn('Serveur injoignable, session conservée.', error);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
     };
 
-    initAuth();
+    validate();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const loginWithToken = (newToken: string, newUser: User) => {
-    localStorage.setItem('token', newToken);
+  const loginWithTokens = (access: string, refresh: string, newUser: User) => {
+    localStorage.setItem('access_token', access);
+    localStorage.setItem('refresh_token', refresh);
     localStorage.setItem('user', JSON.stringify(newUser));
-    setToken(newToken);
+    setAccessToken(access);
     setUser(newUser);
   };
 
   const logout = async () => {
     try {
-      if (token) {
+      if (accessToken) {
         await authService.logout();
       }
     } catch (error) {
-      // On déconnecte quand même côté front même si le backend échoue
       console.error('Erreur lors du logout backend:', error);
     } finally {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      setToken(null);
-      setUser(null);
+      clearSession();
       setActiveTab('landing');
       showToast('Déconnexion réussie', 'success');
     }
@@ -142,10 +155,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     <AppContext.Provider
       value={{
         user,
-        token,
-        isAuthenticated: !!token && !!user,
+        accessToken,
+        isAuthenticated: !!accessToken && !!user,
         isLoading,
-        loginWithToken,
+        loginWithTokens,
         logout,
         refreshProfile,
         activeTab,

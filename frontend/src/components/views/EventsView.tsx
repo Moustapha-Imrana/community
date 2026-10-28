@@ -1,47 +1,139 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { CommunityEvent } from '../../types';
+import { eventService, CommunityEvent } from '../../services/eventService';
 import {
   Calendar,
   Clock,
   MapPin,
-  Users,
   Filter,
   CheckCircle,
   AlertTriangle,
   Download,
   Share2,
   ChevronRight,
-  Ticket
+  Ticket,
+  Loader2
 } from 'lucide-react';
 
 export const EventsView: React.FC = () => {
-  const { events, registerForEvent, registrations, currentUser, showToast } = useApp();
+  const { user, showToast } = useApp();
+  
+  // États locaux
+  const [events, setEvents] = useState<CommunityEvent[]>([]);
+  const [registrations, setRegistrations] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [selectedPole, setSelectedPole] = useState<number | 'all'>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'calendar'>('cards');
   const [selectedEventModal, setSelectedEventModal] = useState<CommunityEvent | null>(null);
   const [registrationModalEvent, setRegistrationModalEvent] = useState<CommunityEvent | null>(null);
 
-  // Guest registration form state
-  const [attendeeName, setAttendeeName] = useState(`${currentUser.firstName} ${currentUser.lastName}`);
-  const [attendeeEmail, setAttendeeEmail] = useState(currentUser.email);
-  const [attendeePhone, setAttendeePhone] = useState(currentUser.phone);
+  // Formulaire d'inscription
+  const [attendeeName, setAttendeeName] = useState('');
+  const [attendeeEmail, setAttendeeEmail] = useState('');
+  const [attendeePhone, setAttendeePhone] = useState('');
+
+  // Charger les événements depuis le backend Django au montage
+  useEffect(() => {
+    const fetchEvents = async () => {
+      try {
+        setLoading(true);
+        const res = await eventService.getEvents();
+        if (res.code === 200 && res.data) {
+          const formattedEvents = (res.data as any[]).map(ev => ({
+            ...ev,
+            id: ev.id || ev.id_event,
+            poleId: ev.pole_id !== undefined ? ev.pole_id : ev.poleId,
+            poleName: ev.pole_name !== undefined ? ev.pole_name : ev.poleName,
+            maxAttendees: ev.max_attendees !== undefined ? ev.max_attendees : ev.maxAttendees,
+            currentAttendees: ev.current_attendees !== undefined ? ev.current_attendees : ev.currentAttendees,
+            waitingListCount: ev.waiting_list_count !== undefined ? ev.waiting_list_count : (ev.waitingListCount || 0),
+            prerequisites: ev.prerequisites || ['Ordinateur portable chargé', 'Motivation et curiosité tech'],
+            materialsProvided: ev.materialsProvided || ['Support de présentation PDF', 'Café et rafraîchissements offerts']
+          }));
+          setEvents(formattedEvents);
+        } else {
+          showToast(res.message || 'Impossible de charger les événements.', 'error');
+        }
+      } catch (error) {
+        console.error(error);
+        showToast('Erreur de connexion avec le serveur.', 'error');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchEvents();
+  }, [showToast]);
+
+  // Pré-remplir la modale avec les infos de l'utilisateur connecté
+  const handleOpenRegistrationModal = (event: CommunityEvent) => {
+    if (user) {
+      setAttendeeName(`${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username || '');
+      setAttendeeEmail(user.email || '');
+      setAttendeePhone(user.phone || '');
+    } else {
+      setAttendeeName('');
+      setAttendeeEmail('');
+      setAttendeePhone('');
+    }
+    setRegistrationModalEvent(event);
+  };
 
   const filteredEvents = events.filter(e => {
-    if (selectedPole !== 'all' && e.poleId !== selectedPole) return false;
+    if (selectedPole !== 'all' && Number(e.poleId) !== Number(selectedPole)) return false;
     return true;
   });
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  // Soumission réelle de l'inscription vers l'API backend
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!registrationModalEvent) return;
 
-    registerForEvent(registrationModalEvent.id, {
-      name: attendeeName,
-      email: attendeeEmail,
-      phone: attendeePhone
-    });
-    setRegistrationModalEvent(null);
+    setIsSubmitting(true);
+
+    try {
+      const res = await eventService.registerToEvent(registrationModalEvent.id, {
+        name: attendeeName.trim(),
+        email: attendeeEmail.trim().toLowerCase(),
+        phone: attendeePhone.trim(),
+      });
+
+      if (res.code === 201) {
+        // Enregistrer la confirmation locale
+        setRegistrations(prev => [
+          ...prev,
+          { eventId: registrationModalEvent.id, userEmail: attendeeEmail.trim().toLowerCase() }
+        ]);
+
+        // Incrémenter dynamiquement le compteur de participants
+        setEvents(prevEvents =>
+          prevEvents.map(ev =>
+            ev.id === registrationModalEvent.id
+              ? { ...ev, currentAttendees: ev.currentAttendees + 1 }
+              : ev
+          )
+        );
+
+        showToast('Inscription confirmée et enregistrée en base de données !', 'success');
+        setRegistrationModalEvent(null);
+      } else {
+        const errorData = res.data as any;
+        const errorMsg =
+          errorData?.non_field_errors?.[0] ||
+          errorData?.email?.[0] ||
+          errorData?.detail ||
+          res.message ||
+          'Erreur lors de l’inscription.';
+        showToast(errorMsg, 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      showToast('Impossible de contacter le serveur.', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const exportEventsCSV = () => {
@@ -75,7 +167,7 @@ VERSION:2.0
 PRODID:-//La Cellule Niger//EventCalendar//FR
 BEGIN:VEVENT
 SUMMARY:${event.title}
-DESCRIPTION:${event.summary.replace(/\n/g, ' ')}
+DESCRIPTION:${(event.summary || '').replace(/\n/g, ' ')}
 LOCATION:${event.location}
 STATUS:CONFIRMED
 END:VEVENT
@@ -90,6 +182,15 @@ END:VCALENDAR`;
     document.body.removeChild(link);
     showToast('Fichier iCalendar (.ics) généré pour votre agenda.');
   };
+
+  if (loading) {
+    return (
+      <div className="w-full min-h-[60vh] flex flex-col items-center justify-center space-y-4 bg-white">
+        <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+        <p className="text-xs font-semibold text-slate-500">Chargement des événements depuis le serveur...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full px-4 sm:px-5 lg:px-6 xl:px-8 2xl:px-8 py-10 space-y-10 bg-white animate-fade-in">
@@ -194,7 +295,9 @@ END:VCALENDAR`;
           {filteredEvents.map(event => {
             const isFull = event.currentAttendees >= event.maxAttendees;
             const remainingSpots = Math.max(0, event.maxAttendees - event.currentAttendees);
-            const isRegistered = registrations.some(r => r.eventId === event.id && (r.userEmail.toLowerCase() === currentUser.email.toLowerCase()));
+            const isRegistered = registrations.some(
+              r => r.eventId === event.id && (user && r.userEmail.toLowerCase() === user.email.toLowerCase())
+            );
 
             return (
               <div
@@ -240,7 +343,7 @@ END:VCALENDAR`;
                     </div>
                     <div className="flex items-center gap-2">
                       <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                      <span>{event.location} • {event.city}</span>
+                      <span>{event.location} - {event.city}</span>
                     </div>
                   </div>
 
@@ -248,12 +351,12 @@ END:VCALENDAR`;
                   <div className="pt-2 space-y-1">
                     <div className="flex justify-between text-[11px] text-slate-500 font-medium">
                       <span>Inscrits : {event.currentAttendees} / {event.maxAttendees}</span>
-                      <span>{Math.round((event.currentAttendees / event.maxAttendees) * 100)}%</span>
+                      <span>{Math.round((event.currentAttendees / event.maxAttendees) * 100) || 0}%</span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                       <div
                         className="h-full bg-blue-600 transition-all rounded-full"
-                        style={{ width: `${Math.min(100, (event.currentAttendees / event.maxAttendees) * 100)}%` }}
+                        style={{ width: `${Math.min(100, (event.currentAttendees / event.maxAttendees) * 100) || 0}%` }}
                       />
                     </div>
                   </div>
@@ -285,7 +388,7 @@ END:VCALENDAR`;
                       </span>
                     ) : (
                       <button
-                        onClick={() => setRegistrationModalEvent(event)}
+                        onClick={() => handleOpenRegistrationModal(event)}
                         className={`px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs ${
                           isFull
                             ? 'bg-slate-800 hover:bg-slate-900 text-white'
@@ -317,7 +420,7 @@ END:VCALENDAR`;
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-900 font-mono">
-                      {event.date} • {event.time}
+                      {event.date} à {event.time}
                     </span>
                     <span className="text-[11px] font-semibold text-blue-700 bg-white px-2.5 py-0.5 rounded-full border border-blue-200">
                       {event.poleName}
@@ -327,7 +430,7 @@ END:VCALENDAR`;
                     {event.title}
                   </h4>
                   <p className="text-xs text-slate-600">
-                    {event.location} • {event.city}
+                    {event.location} - {event.city}
                   </p>
                   <div className="pt-1 flex items-center gap-3">
                     <button
@@ -337,7 +440,7 @@ END:VCALENDAR`;
                       Voir le programme
                     </button>
                     <button
-                      onClick={() => setRegistrationModalEvent(event)}
+                      onClick={() => handleOpenRegistrationModal(event)}
                       className="text-xs font-bold text-slate-800 hover:text-blue-600"
                     >
                       S'inscrire
@@ -398,7 +501,7 @@ END:VCALENDAR`;
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                 <span className="font-bold text-slate-900 block">Prérequis conseillés :</span>
                 <ul className="list-disc list-inside space-y-1 text-slate-600">
-                  {selectedEventModal.prerequisites.map((p, i) => (
+                  {selectedEventModal.prerequisites?.map((p, i) => (
                     <li key={i}>{p}</li>
                   ))}
                 </ul>
@@ -407,7 +510,7 @@ END:VCALENDAR`;
               <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5">
                 <span className="font-bold text-slate-900 block">Fourni sur place :</span>
                 <ul className="list-disc list-inside space-y-1 text-slate-600">
-                  {selectedEventModal.materialsProvided.map((m, i) => (
+                  {selectedEventModal.materialsProvided?.map((m, i) => (
                     <li key={i}>{m}</li>
                   ))}
                 </ul>
@@ -425,7 +528,7 @@ END:VCALENDAR`;
                 onClick={() => {
                   const ev = selectedEventModal;
                   setSelectedEventModal(null);
-                  setRegistrationModalEvent(ev);
+                  handleOpenRegistrationModal(ev);
                 }}
                 className="px-5 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
               >
@@ -459,7 +562,7 @@ END:VCALENDAR`;
                 {registrationModalEvent.title}
               </div>
               <div className="text-slate-500">
-                {registrationModalEvent.date} à {registrationModalEvent.time} • {registrationModalEvent.location}
+                {registrationModalEvent.date} à {registrationModalEvent.time} - {registrationModalEvent.location}
               </div>
             </div>
 
@@ -508,15 +611,24 @@ END:VCALENDAR`;
                 <button
                   type="button"
                   onClick={() => setRegistrationModalEvent(null)}
-                  className="px-4 py-2 rounded-xl font-medium text-slate-600 hover:bg-slate-100"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 rounded-xl font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition"
+                  disabled={isSubmitting}
+                  className="px-5 py-2.5 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition disabled:opacity-60 flex items-center gap-2"
                 >
-                  Confirmer l'inscription
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Enregistrement...</span>
+                    </>
+                  ) : (
+                    <span>Confirmer l'inscription</span>
+                  )}
                 </button>
               </div>
             </form>

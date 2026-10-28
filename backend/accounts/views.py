@@ -2,10 +2,10 @@ from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.utils import timezone
 from rest_framework import generics, permissions, status
-from rest_framework.authtoken.models import Token
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 import resend
 
 from .models import PasswordResetOTP
@@ -26,8 +26,17 @@ User = get_user_model()
 # Configuration Resend
 resend.api_key = getattr(settings, "RESEND_API_KEY", None)
 
+def get_tokens_for_user(user):
+    """Génère une paire de tokens JWT (access et refresh) pour un utilisateur."""
+    refresh = RefreshToken.for_user(user)
+    return {
+        "refresh": str(refresh),
+        "access": str(refresh.access_token),
+    }
+
+
 class RegisterView(generics.CreateAPIView):
-  """Inscription d'un nouvel utilisateur (renvoie aussi le token : pas de login supplémentaire)."""
+  """Inscription : renvoie directement les tokens JWT et le profil."""
 
   serializer_class = RegisterSerializer
   permission_classes = [permissions.AllowAny]
@@ -37,10 +46,10 @@ class RegisterView(generics.CreateAPIView):
     serializer = self.get_serializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     user = serializer.save()
-    token, _ = Token.objects.get_or_create(user=user)
+    tokens = get_tokens_for_user(user)
     return Response(
         {
-            "token": token.key,
+            **tokens,
             "user": UserSerializer(user, context={"request": request}).data,
         },
         status=status.HTTP_201_CREATED,
@@ -48,7 +57,7 @@ class RegisterView(generics.CreateAPIView):
 
 
 class LoginView(generics.GenericAPIView):
-  """Connexion par email ou username : une requête SQL, un seul hash."""
+  """Connexion par email ou username : retourne les tokens JWT."""
 
   serializer_class = LoginSerializer
   permission_classes = [permissions.AllowAny]
@@ -73,10 +82,10 @@ class LoginView(generics.GenericAPIView):
     if user is None:
       User().set_password(password)
     elif user.check_password(password) and user.is_active:
-      token, _ = Token.objects.get_or_create(user=user)
+      tokens = get_tokens_for_user(user)
       return Response(
           {
-              "token": token.key,
+              **tokens,
               "user": UserSerializer(user, context={"request": request}).data,
           },
           status=status.HTTP_200_OK,
@@ -107,12 +116,12 @@ class GithubLoginView(generics.GenericAPIView):
 
 
 class LogoutView(APIView):
-  """Déconnexion (suppression du token)."""
+  """Déconnexion (côté client, suppression des tokens, ou blacklist optionnelle)."""
 
   permission_classes = [permissions.IsAuthenticated]
 
   def post(self, request):
-    Token.objects.filter(user=request.user).delete()
+    # Si simplejwt.token_blacklist est activé, on peut blacklister le refresh token ici.
     return Response(
         {"message": "Déconnexion réussie."}, status=status.HTTP_200_OK
     )
@@ -130,7 +139,7 @@ class UserProfileView(generics.RetrieveUpdateAPIView):
 
 
 class ChangePasswordView(generics.GenericAPIView):
-  """Changement de mot de passe : exige l'ancien, renouvelle le token."""
+  """Changement de mot de passe : renouvelle les tokens JWT."""
 
   serializer_class = ChangePasswordSerializer
   permission_classes = [permissions.IsAuthenticated]
@@ -144,10 +153,9 @@ class ChangePasswordView(generics.GenericAPIView):
     user.set_password(serializer.validated_data["new_password"])
     user.save(update_fields=["password"])
 
-    Token.objects.filter(user=user).delete()
-    token = Token.objects.create(user=user)
+    tokens = get_tokens_for_user(user)
     return Response(
-        {"message": "Mot de passe modifié.", "token": token.key},
+        {"message": "Mot de passe modifié.", **tokens},
         status=status.HTTP_200_OK,
     )
     
@@ -288,8 +296,6 @@ class ResetPasswordView(generics.GenericAPIView):
 
         otp.is_used = True
         otp.save(update_fields=["is_used"])
-
-        Token.objects.filter(user=user).delete()
 
         return Response(
             {"message": "Mot de passe réinitialisé avec succès."},

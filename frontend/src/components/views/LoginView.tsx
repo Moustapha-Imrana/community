@@ -21,7 +21,7 @@ declare global {
 }
 
 export const LoginView: React.FC = () => {
-  const { setActiveTab, showToast, loginWithToken } = useApp();
+  const { setActiveTab, showToast, loginWithTokens } = useApp();
 
   // Mode: standard 'login' or 'forgot_password'
   const [authMode, setAuthMode] = useState<'login' | 'forgot_password'>('login');
@@ -82,7 +82,8 @@ export const LoginView: React.FC = () => {
           const res = await authService.googleLogin(response.credential);
 
           if ((res.code === 200 || res.code === 201) && res.data) {
-            loginWithToken(res.data.token, res.data.user);
+            // Utilisation de loginWithTokens avec access et refresh
+            loginWithTokens(res.data.access, res.data.refresh, res.data.user);
             showToast(
               res.data.created
                 ? 'Compte créé avec Google !'
@@ -152,7 +153,8 @@ export const LoginView: React.FC = () => {
       });
 
       if (res.code === 200 && res.data) {
-        loginWithToken(res.data.token, res.data.user);
+        // Utilisation de loginWithTokens avec access et refresh
+        loginWithTokens(res.data.access, res.data.refresh, res.data.user);
         showToast(res.message || 'Connexion réussie !', 'success');
         setActiveTab('dashboard');
       } else {
@@ -173,7 +175,7 @@ export const LoginView: React.FC = () => {
   };
 
   // ======================================================
-  // FORGOT PASSWORD (API réelle)
+  // FORGOT PASSWORD
   // ======================================================
   const handleStartForgotPassword = () => {
     setResetEmail(email.trim() || '');
@@ -185,7 +187,6 @@ export const LoginView: React.FC = () => {
     setAuthMode('forgot_password');
   };
 
-  // Étape 1 : Demande du code OTP
   const handleStep1EmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetEmail.trim()) {
@@ -209,7 +210,6 @@ export const LoginView: React.FC = () => {
     }
   };
 
-  // Étape 2 : Vérification du code OTP
   const handleStep2OtpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (otpCode.length !== 6) {
@@ -233,7 +233,6 @@ export const LoginView: React.FC = () => {
     }
   };
 
-  // Étape 3 : Nouveau mot de passe
   const handleStep3PasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword.length < 6) {
@@ -266,7 +265,6 @@ export const LoginView: React.FC = () => {
     }
   };
 
-  // Renvoyer le code OTP
   const handleResendOTP = async () => {
     setLoading(true);
     try {
@@ -330,7 +328,6 @@ export const LoginView: React.FC = () => {
         {/* Form Container */}
         <div className="max-w-md mx-auto w-full space-y-6 my-auto py-6 sm:p-8 rounded-3xl border border-blue-100 bg-white shadow-xl shadow-blue-900/5 ring-1 ring-blue-50">
           {authMode === 'login' ? (
-            /* ======================= LOGIN ======================= */
             <>
               <div className="hidden lg:flex items-center justify-between">
                 <button
@@ -341,7 +338,7 @@ export const LoginView: React.FC = () => {
                   <span>Retour à la présentation</span>
                 </button>
                 <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
-                  Connexion Sécurisée
+                  Connexion Sécurisée JWT
                 </span>
               </div>
 
@@ -494,7 +491,6 @@ export const LoginView: React.FC = () => {
               </div>
             </>
           ) : (
-            /* ======================= FORGOT PASSWORD ======================= */
             <>
               <div className="flex items-center justify-between">
                 <button
@@ -548,7 +544,6 @@ export const LoginView: React.FC = () => {
                 </div>
               ) : (
                 <>
-                  {/* ÉTAPE 1 */}
                   {resetStep === 1 && (
                     <form onSubmit={handleStep1EmailSubmit} className="space-y-4 text-xs">
                       <div className="space-y-1">
@@ -592,7 +587,6 @@ export const LoginView: React.FC = () => {
                     </form>
                   )}
 
-                  {/* ÉTAPE 2 */}
                   {resetStep === 2 && (
                     <form onSubmit={handleStep2OtpSubmit} className="space-y-4 text-xs">
                       <div className="space-y-1">
@@ -655,7 +649,6 @@ export const LoginView: React.FC = () => {
                     </form>
                   )}
 
-                  {/* ÉTAPE 3 */}
                   {resetStep === 3 && (
                     <form onSubmit={handleStep3PasswordSubmit} className="space-y-4 text-xs">
                       <div className="space-y-1">

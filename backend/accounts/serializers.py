@@ -5,7 +5,6 @@ from rest_framework import serializers
 User = get_user_model()
 
 PROFILE_FIELDS = [
-    "id",
     "username",
     "email",
     "first_name",
@@ -100,7 +99,7 @@ class RegisterSerializer(EmailValidationMixin, serializers.ModelSerializer):
 
 
 class LoginSerializer(serializers.Serializer):
-    email_or_username = serializers.CharField(help_text="Email ou nom d'utilisateur")
+    email = serializers.CharField(help_text="Email ou nom d'utilisateur")
     password = serializers.CharField(write_only=True, style={"input_type": "password"})
 
 class GoogleLoginSerializer(serializers.Serializer):

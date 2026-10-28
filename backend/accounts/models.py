@@ -1,10 +1,19 @@
 import secrets
+import uuid
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
 from datetime import timedelta
 
 class User(AbstractUser):
+  # Utilisation d'un UUID comme clé primaire
+  id = models.UUIDField(
+      primary_key=True,
+      default=uuid.uuid4,
+      editable=False,
+      unique=True
+  )
+
   # Email unique et obligatoire : indispensable pour le login par email.
   email = models.EmailField(
       unique=True,
@@ -32,7 +41,6 @@ class User(AbstractUser):
   )
 
   # 2. Champs additionnels (modifiables dans les Paramètres / Settings)
-  # Pas de null=True sur les champs texte : une seule représentation du vide ("").
   bio = models.TextField(
       blank=True,
       verbose_name="Bio / À propos",
@@ -50,7 +58,7 @@ class User(AbstractUser):
   avatar = models.ImageField(
       upload_to="avatars/",
       blank=True,
-      null=True,  # null conservé : un ImageField vide sans fichier est plus propre en NULL
+      null=True,
       verbose_name="Photo de profil",
   )
   is_mentor = models.BooleanField(

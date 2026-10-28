@@ -4,7 +4,7 @@ import { authService } from '../../services/authService';
 import { Loader2, CheckCircle, XCircle } from 'lucide-react';
 
 export const GithubCallbackView: React.FC = () => {
-  const { loginWithToken, setActiveTab, showToast } = useApp();
+  const { loginWithTokens, setActiveTab, showToast } = useApp();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('Connexion avec GitHub en cours...');
 
@@ -34,7 +34,8 @@ export const GithubCallbackView: React.FC = () => {
         const res = await authService.githubLogin(code, true);
 
         if ((res.code === 200 || res.code === 201) && res.data) {
-          loginWithToken(res.data.token, res.data.user);
+          // Utilisation de loginWithTokens avec access et refresh
+          loginWithTokens(res.data.access, res.data.refresh, res.data.user);
 
           setStatus('success');
           setMessage(
@@ -50,7 +51,6 @@ export const GithubCallbackView: React.FC = () => {
             'success'
           );
 
-          // Nettoie l'URL puis redirige
           window.history.replaceState({}, document.title, '/');
           setTimeout(() => setActiveTab('dashboard'), 1200);
         } else {
@@ -74,7 +74,7 @@ export const GithubCallbackView: React.FC = () => {
     };
 
     handleCallback();
-  }, [loginWithToken, setActiveTab, showToast]);
+  }, [loginWithTokens, setActiveTab, showToast]);
 
   return (
     <div className="min-h-dvh w-full flex items-center justify-center bg-gradient-to-br from-blue-50/70 via-white to-slate-50">

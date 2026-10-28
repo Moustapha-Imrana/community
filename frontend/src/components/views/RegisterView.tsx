@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 export const RegisterView: React.FC = () => {
-  const { setActiveTab, showToast, loginWithToken } = useApp();
+  const { setActiveTab, showToast, loginWithTokens } = useApp();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -53,7 +53,8 @@ export const RegisterView: React.FC = () => {
       });
 
       if (res.code === 201 && res.data) {
-        loginWithToken(res.data.token, res.data.user);
+        // Utilisation de loginWithTokens avec access et refresh
+        loginWithTokens(res.data.access, res.data.refresh, res.data.user);
         showToast(res.message || 'Compte créé avec succès !', 'success');
         setActiveTab('dashboard');
       } else {
@@ -141,7 +142,6 @@ export const RegisterView: React.FC = () => {
 
         {/* Form Container */}
         <div className="max-w-lg mx-auto w-full space-y-5 my-auto py-6 sm:p-8 rounded-3xl border border-blue-100 bg-white shadow-xl shadow-blue-900/5 ring-1 ring-blue-50 animate-step-slide">
-          {/* Desktop Navigation Back link */}
           <div className="hidden lg:flex items-center justify-between">
             <button
               onClick={() => setActiveTab('landing')}
@@ -152,11 +152,10 @@ export const RegisterView: React.FC = () => {
             </button>
 
             <span className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
-              Inscription Immédiate
+              Inscription JWT
             </span>
           </div>
 
-          {/* Title & Subtitle */}
           <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
               Créer votre Profil Membre
@@ -166,9 +165,7 @@ export const RegisterView: React.FC = () => {
             </p>
           </div>
 
-          {/* Register Form */}
           <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
-            {/* First & Last Name */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-slate-700 font-bold mb-1">
@@ -205,7 +202,6 @@ export const RegisterView: React.FC = () => {
               </div>
             </div>
 
-            {/* Email */}
             <div>
               <label className="block text-slate-700 font-bold mb-1">
                 Adresse Email <span className="text-blue-600">*</span>
@@ -223,7 +219,6 @@ export const RegisterView: React.FC = () => {
               </div>
             </div>
 
-            {/* Password */}
             <div>
               <label className="block text-slate-700 font-bold mb-1">
                 Mot de passe <span className="text-blue-600">*</span>
@@ -242,7 +237,6 @@ export const RegisterView: React.FC = () => {
               </div>
             </div>
 
-            {/* Specialization / Title & City */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-slate-700 font-bold mb-1">Profil Technique</label>
@@ -281,7 +275,6 @@ export const RegisterView: React.FC = () => {
               </div>
             </div>
 
-            {/* WhatsApp Phone */}
             <div>
               <label className="block text-slate-700 font-bold mb-1">
                 Numéro WhatsApp / Téléphone{' '}
@@ -299,7 +292,6 @@ export const RegisterView: React.FC = () => {
               </div>
             </div>
 
-            {/* Terms checkbox */}
             <div className="pt-1">
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <input
@@ -315,7 +307,6 @@ export const RegisterView: React.FC = () => {
               </label>
             </div>
 
-            {/* Submit button */}
             <button
               type="submit"
               disabled={loading}
@@ -332,7 +323,6 @@ export const RegisterView: React.FC = () => {
             </button>
           </form>
 
-          {/* Switch to Login */}
           <div className="pt-3 border-t border-slate-100 text-center">
             <p className="text-xs text-slate-600">
               Vous avez déjà un compte ?{' '}

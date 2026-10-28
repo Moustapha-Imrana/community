@@ -1,7 +1,7 @@
 import { apiClient, ApiResponse } from '../lib/apiClient';
 
 export interface User {
-  id: number;
+  id: string; 
   username: string;
   email: string;
   first_name: string;
@@ -20,7 +20,8 @@ export interface User {
 }
 
 export interface AuthResponse {
-  token: string;
+  access: string;
+  refresh: string;
   user: User;
   created?: boolean;
 }
@@ -47,28 +48,28 @@ export const authService = {
    * Inscription classique
    */
   async register(payload: RegisterPayload): Promise<ApiResponse<AuthResponse>> {
-    return apiClient.post<AuthResponse>('/register/', payload);
+    return apiClient.post<AuthResponse>('/auth/register/', payload);
   },
 
   /**
    * Connexion classique (email ou username + password)
    */
   async login(payload: LoginPayload): Promise<ApiResponse<AuthResponse>> {
-    return apiClient.post<AuthResponse>('/login/', payload);
+    return apiClient.post<AuthResponse>('/auth/login/', payload);
   },
 
   /**
-   * Déconnexion (supprime le token côté backend)
+   * Déconnexion
    */
   async logout(): Promise<ApiResponse<null>> {
-    return apiClient.post('/logout/');
+    return apiClient.post('/auth/logout/');
   },
 
   /**
    * Récupère le profil de l'utilisateur connecté
    */
   async getProfile(): Promise<ApiResponse<User>> {
-    return apiClient.get<User>('/profile/');
+    return apiClient.get<User>('/auth/profile/');
   },
 
   /**
@@ -76,39 +77,39 @@ export const authService = {
    */
   async updateProfile(data: Partial<User> | FormData): Promise<ApiResponse<User>> {
     const isFormData = data instanceof FormData;
-    return apiClient.patch<User>('/profile/', data, isFormData);
+    return apiClient.patch<User>('/auth/profile/', data, isFormData);
   },
 
   /**
-   * Changement de mot de passe (utilisateur connecté)
+   * Changement de mot de passe (renvoie de nouveaux tokens JWT)
    */
   async changePassword(
     oldPassword: string,
     newPassword: string
-  ): Promise<ApiResponse<{ token: string }>> {
-    return apiClient.post('/change-password/', {
+  ): Promise<ApiResponse<{ message: string; access: string; refresh: string }>> {
+    return apiClient.post('/auth/change-password/', {
       old_password: oldPassword,
       new_password: newPassword,
     });
   },
 
   /**
-   * Connexion / Inscription via Google (ID Token)
+   * Connexion / Inscription via Google
    */
   async googleLogin(credential: string): Promise<ApiResponse<AuthResponse>> {
-    return apiClient.post<AuthResponse>('/google/', {
+    return apiClient.post<AuthResponse>('/auth/google/', {
       credential,
     });
   },
 
   /**
-   * Connexion / Inscription via GitHub (code d'autorisation)
+   * Connexion / Inscription via GitHub
    */
   async githubLogin(
     code: string,
     agreeTerms: boolean = true
   ): Promise<ApiResponse<AuthResponse>> {
-    return apiClient.post<AuthResponse>('/github/', {
+    return apiClient.post<AuthResponse>('/auth/github/', {
       code,
       agree_terms: agreeTerms,
     });
@@ -118,32 +119,23 @@ export const authService = {
   // MOT DE PASSE OUBLIÉ (3 étapes)
   // ======================================================
 
-  /**
-   * Étape 1 : Demande d'envoi du code OTP par email
-   */
   async requestPasswordReset(email: string): Promise<ApiResponse<null>> {
-    return apiClient.post('/password-reset/request/', { email });
+    return apiClient.post('/auth/password-reset/request/', { email });
   },
 
-  /**
-   * Étape 2 : Vérification du code OTP
-   */
   async verifyOTP(
     email: string,
     code: string
   ): Promise<ApiResponse<{ valid: boolean }>> {
-    return apiClient.post('/password-reset/verify/', { email, code });
+    return apiClient.post('/auth/password-reset/verify/', { email, code });
   },
 
-  /**
-   * Étape 3 : Réinitialisation du mot de passe avec le code OTP
-   */
   async resetPassword(
     email: string,
     code: string,
     newPassword: string
   ): Promise<ApiResponse<null>> {
-    return apiClient.post('/password-reset/confirm/', {
+    return apiClient.post('/auth/password-reset/confirm/', {
       email,
       code,
       new_password: newPassword,
