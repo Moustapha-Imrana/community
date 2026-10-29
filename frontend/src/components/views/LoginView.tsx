@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/authService';
+import { GoogleAuthButton } from '../common/GoogleAuthButton';
 import {
   Mail,
   Lock,
@@ -13,12 +14,6 @@ import {
   RefreshCw,
   Check,
 } from 'lucide-react';
-
-declare global {
-  interface Window {
-    google?: any;
-  }
-}
 
 export const LoginView: React.FC = () => {
   const { setActiveTab, showToast, loginWithTokens } = useApp();
@@ -47,70 +42,6 @@ export const LoginView: React.FC = () => {
   const [resetSuccess, setResetSuccess] = useState(false);
 
   // ======================================================
-  // GOOGLE LOGIN
-  // ======================================================
-  useEffect(() => {
-    const scriptId = 'google-gsi';
-    if (document.getElementById(scriptId)) return;
-
-    const script = document.createElement('script');
-    script.id = scriptId;
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    document.body.appendChild(script);
-  }, []);
-
-  const handleGoogleLogin = () => {
-    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-    if (!clientId) {
-      showToast('Google Client ID manquant dans le .env', 'error');
-      return;
-    }
-
-    if (!window.google) {
-      showToast('Script Google non chargé, réessaie dans quelques secondes.', 'error');
-      return;
-    }
-
-    setSocialLoading('google');
-
-    window.google.accounts.id.initialize({
-      client_id: clientId,
-      callback: async (response: any) => {
-        try {
-          const res = await authService.googleLogin(response.credential);
-
-          if ((res.code === 200 || res.code === 201) && res.data) {
-            // Utilisation de loginWithTokens avec access et refresh
-            loginWithTokens(res.data.access, res.data.refresh, res.data.user);
-            showToast(
-              res.data.created
-                ? 'Compte créé avec Google !'
-                : 'Connexion Google réussie !',
-              'success'
-            );
-            setActiveTab('dashboard');
-          } else {
-            const msg =
-              (res.data as any)?.error ||
-              res.message ||
-              'Erreur lors de la connexion Google.';
-            showToast(msg, 'error');
-          }
-        } catch (err) {
-          console.error(err);
-          showToast('Impossible de contacter le serveur.', 'error');
-        } finally {
-          setSocialLoading(null);
-        }
-      },
-    });
-
-    window.google.accounts.id.prompt();
-  };
-
-  // ======================================================
   // GITHUB LOGIN
   // ======================================================
   const handleGithubLogin = () => {
@@ -123,14 +54,26 @@ export const LoginView: React.FC = () => {
       showToast('GitHub Client ID manquant dans le .env', 'error');
       return;
     }
+    if (new URL(redirectUri).origin !== window.location.origin) {
+      showToast(
+        'Ouvre le site avec le même domaine que l’URL de callback GitHub configurée.',
+        'error'
+      );
+      return;
+    }
 
     setSocialLoading('github');
+    const state = crypto.randomUUID();
+    sessionStorage.setItem('github_oauth_state', state);
 
-    const githubAuthUrl = `https://github.com/login/oauth/authorize?client_id=${clientId}&redirect_uri=${encodeURIComponent(
-      redirectUri
-    )}&scope=user:email`;
+    const params = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      scope: 'user:email',
+      state,
+    });
 
-    window.location.href = githubAuthUrl;
+    window.location.assign(`https://github.com/login/oauth/authorize?${params}`);
   };
 
   // ======================================================
@@ -156,7 +99,6 @@ export const LoginView: React.FC = () => {
         // Utilisation de loginWithTokens avec access et refresh
         loginWithTokens(res.data.access, res.data.refresh, res.data.user);
         showToast(res.message || 'Connexion réussie !', 'success');
-        setActiveTab('dashboard');
       } else {
         const errorData = res.data as any;
         const message =
@@ -342,11 +284,11 @@ export const LoginView: React.FC = () => {
                 </span>
               </div>
 
-              <div className="space-y-1">
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+              <div className="space-y-1 text-center">
+                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                   Connexion à votre Compte
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-500">
+                <p className="text-xs text-slate-500">
                   Renseignez vos identifiants pour accéder à l'ensemble du portail.
                 </p>
               </div>
@@ -439,31 +381,12 @@ export const LoginView: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={handleGoogleLogin}
-                    disabled={!!socialLoading}
-                    className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    {socialLoading === 'google' ? (
-                      <span>Connexion...</span>
-                    ) : (
-                      <>
-                        <svg className="h-4 w-4" viewBox="0 0 48 48">
-                          <path fill="#4285F4" d="M43.6 24.5c0-1.6-.1-3.1-.4-4.5H24v9h11c-.5 2.9-2.1 5.3-4.5 6.9v5.7h7.3c4.3-3.9 6.8-9.7 6.8-17.1Z" />
-                          <path fill="#34A853" d="M24 44c5.9 0 10.8-2 14.4-5.4l-7.3-5.7c-2 1.3-4.5 2.1-7.1 2.1-5.5 0-10.2-3.7-11.9-8.7H4.6v5.8C8.2 38.3 15.5 44 24 44Z" />
-                          <path fill="#FBBC05" d="M12.1 26.2a12 12 0 0 1 0-7.6v-5.8H4.6a20 20 0 0 0 0 19.2l7.5-5.8Z" />
-                          <path fill="#EA4335" d="M24 12c3.2 0 6 1.1 8.2 3.2l6.1-6.1C34.6 5.5 29.7 3.5 24 3.5 15.5 3.5 8.2 9.2 4.6 16.8l7.5 5.8c1.7-5 6.4-8.6 11.9-8.6Z" />
-                        </svg>
-                        Continuer avec Google
-                      </>
-                    )}
-                  </button>
+                  <GoogleAuthButton />
 
                   <button
                     type="button"
                     onClick={handleGithubLogin}
-                    disabled={!!socialLoading}
+                    disabled={!!socialLoading || loading}
                     className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-60"
                   >
                     {socialLoading === 'github' ? (

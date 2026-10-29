@@ -7,11 +7,11 @@ from google.auth.exceptions import TransportError
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from rest_framework import permissions, status
-from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .serializers import UserSerializer
+from .tokens import issue_tokens
 
 User = get_user_model()
 
@@ -26,6 +26,7 @@ class GoogleLoginView(APIView):
   """Connexion / inscription via Google (ID token envoyé par le front)."""
 
   permission_classes = [permissions.AllowAny]
+  authentication_classes = []  # route publique : un token périmé ne doit pas la bloquer
   throttle_scope = "google"
 
   def post(self, request):
@@ -34,6 +35,11 @@ class GoogleLoginView(APIView):
       return Response(
           {"error": "Jeton Google manquant."},
           status=status.HTTP_400_BAD_REQUEST,
+      )
+    if not settings.GOOGLE_CLIENT_ID:
+      return Response(
+          {"error": "La connexion Google n'est pas configurée sur le serveur."},
+          status=status.HTTP_503_SERVICE_UNAVAILABLE,
       )
 
     try:
@@ -88,10 +94,9 @@ class GoogleLoginView(APIView):
           {"error": "Compte désactivé."}, status=status.HTTP_400_BAD_REQUEST
       )
 
-    token, _ = Token.objects.get_or_create(user=user)
     return Response(
         {
-            "token": token.key,
+            **issue_tokens(user),
             "user": UserSerializer(user, context={"request": request}).data,
             "created": created,
         },

@@ -33,6 +33,7 @@ Dans un premier terminal, depuis la racine du dépôt :
 
 ```sh
 cd frontend
+cp .env.example .env
 npm ci
 npm run dev
 ```
@@ -90,10 +91,25 @@ Le site Django est accessible à <http://localhost:8000/> et l’administration 
 <http://localhost:8000/admin/>.
 
 En local, Django lit les paramètres dans les variables d’environnement et ne charge
-pas automatiquement `backend/.env`. Pour un usage de développement, des valeurs de
-repli sont définies dans `backend/config/settings.py`. Avant un déploiement, configurez
-au minimum `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False` et `DJANGO_ALLOWED_HOSTS` dans
-l’environnement du processus.
+pas automatiquement `backend/.env`. Pour utiliser les connexions Google et GitHub,
+copiez les modèles `.env.example` vers `backend/.env` et `frontend/.env`, puis
+renseignez les identifiants OAuth fournis par Google et GitHub. Le secret GitHub
+reste uniquement dans `backend/.env` ; ne le mettez jamais dans le frontend.
+
+Dans la console Google, configurez l'origine JavaScript autorisée
+`http://localhost:3000` (et `http://127.0.0.1:3000` si vous ouvrez le site avec cette
+adresse) et utilisez le même identifiant client Web côté frontend et backend. Dans
+les paramètres de l'application OAuth GitHub, configurez comme URL de callback
+`http://localhost:3000/auth/github/callback`. Ouvrez le frontend avec `localhost`
+pour que le domaine de callback corresponde aussi à celui de la session du navigateur.
+La valeur
+`GITHUB_REDIRECT_URI` du backend et `VITE_GITHUB_REDIRECT_URI` du frontend doivent
+être identiques à cette URL. Après toute modification du `.env` frontend, relancez
+Vite pour qu'il recharge les variables.
+
+Avant un déploiement, configurez également `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`
+et `DJANGO_ALLOWED_HOSTS` dans l’environnement du processus, ainsi que les URL et
+identifiants OAuth correspondant au domaine de production.
 
 ## Lancer frontend et backend avec Docker
 

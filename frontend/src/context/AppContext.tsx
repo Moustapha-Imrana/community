@@ -4,9 +4,33 @@ import React, {
   useState,
   useEffect,
   ReactNode,
+  Dispatch,
+  SetStateAction,
 } from 'react';
-import { ApiResponse } from '../lib/apiClient';
+import { ApiResponse, SESSION_EXPIRED_EVENT } from '../lib/apiClient';
 import { authService, User } from '../services/authService';
+import {
+  INITIAL_EVENTS,
+  INITIAL_FORUM_QUESTIONS,
+  INITIAL_NEWS,
+  INITIAL_PARTNERS,
+  INITIAL_PROJECTS,
+  INITIAL_TRAINING_RESOURCES,
+  INITIAL_USERS,
+  INITIAL_WORKSHOP_POLL,
+} from '../data/mockData';
+import {
+  CertificateData,
+  CommunityEvent,
+  CommunityProject,
+  EventRegistration,
+  ForumQuestion,
+  NewsArticle,
+  Partner,
+  TrainingResource,
+  UserProfile,
+  WorkshopPollOption,
+} from '../data/models';
 
 type Tab =
   | 'landing'
@@ -25,6 +49,7 @@ interface Toast {
 interface AppContextType {
   // Auth
   user: User | null;
+  currentUser: UserProfile;
   accessToken: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -37,10 +62,50 @@ interface AppContextType {
   activeTab: Tab;
   setActiveTab: (tab: Tab) => void;
 
+  events: CommunityEvent[];
+  users: UserProfile[];
+  projects: CommunityProject[];
+  partners: Partner[];
+  news: NewsArticle[];
+  trainingResources: TrainingResource[];
+  forumQuestions: ForumQuestion[];
+  registrations: EventRegistration[];
+  workshopPoll: WorkshopPollOption[];
+  votePollOption: (optionId: string) => void;
+  hasVotedPoll: boolean;
+  addForumQuestion: (title: string, content: string, tags: string[]) => void;
+  upvoteForumQuestion: (questionId: string) => void;
+  registerForEvent: (
+    eventId: string,
+    details: { name: string; email: string; phone: string }
+  ) => { success: boolean; ticketCode?: string };
+  cancelRegistration: (registrationId: string) => void;
+  toggleTalentDirectoryConsent: (enabled: boolean) => void;
+  submitMembership: (
+    profile: Pick<
+      UserProfile,
+      | 'firstName'
+      | 'lastName'
+      | 'email'
+      | 'phone'
+      | 'city'
+      | 'title'
+      | 'bio'
+      | 'skills'
+      | 'isInTalentDirectory'
+      | 'role'
+    >
+  ) => void;
+
   // Toast
   toast: Toast | null;
+  toastMessage: string | null;
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
   hideToast: () => void;
+  isSearchOpen: boolean;
+  setIsSearchOpen: Dispatch<SetStateAction<boolean>>;
+  certificateModalData: CertificateData | null;
+  setCertificateModalData: Dispatch<SetStateAction<CertificateData | null>>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -48,24 +113,65 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [hasSession, setHasSession] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<Tab>('landing');
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const savedTab = sessionStorage.getItem('active_tab');
+    return savedTab === 'dashboard' ? 'home' : savedTab || 'landing';
+  });
   const [toast, setToast] = useState<Toast | null>(null);
+  const [events] = useState(INITIAL_EVENTS);
+  const [users, setUsers] = useState(INITIAL_USERS);
+  const [projects] = useState(INITIAL_PROJECTS);
+  const [partners] = useState(INITIAL_PARTNERS);
+  const [news] = useState(INITIAL_NEWS);
+  const [trainingResources] = useState(INITIAL_TRAINING_RESOURCES);
+  const [forumQuestions, setForumQuestions] = useState(INITIAL_FORUM_QUESTIONS);
+  const [registrations, setRegistrations] = useState<EventRegistration[]>([]);
+  const [workshopPoll, setWorkshopPoll] = useState(INITIAL_WORKSHOP_POLL);
+  const [hasVotedPoll, setHasVotedPoll] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [certificateModalData, setCertificateModalData] =
+    useState<CertificateData | null>(null);
+  const [talentDirectoryConsent, setTalentDirectoryConsent] = useState<boolean | null>(
+    null
+  );
+
+  useEffect(() => {
+    sessionStorage.setItem('active_tab', activeTab);
+  }, [activeTab]);
 
   const clearSession = () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');
     localStorage.removeItem('user');
     setAccessToken(null);
+    setHasSession(false);
     setUser(null);
   };
+
+  // L'API client signale que la session ne peut plus être renouvelée
+  // (refresh token expiré ou révoqué) : on déconnecte proprement.
+  useEffect(() => {
+    const onExpired = () => {
+      clearSession();
+      setActiveTab('login');
+      showToast('Session expirée, veuillez vous reconnecter.', 'info');
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
 
   // Charger l'état d'authentification au démarrage
   useEffect(() => {
     let cancelled = false;
 
     const savedAccess = localStorage.getItem('access_token');
-    if (!savedAccess) {
+    const savedRefresh = localStorage.getItem('refresh_token');
+    setHasSession(Boolean(savedAccess || savedRefresh));
+    // Un access token périmé reste récupérable tant que le refresh token existe :
+    // apiClient le renouvelle tout seul lors de l'appel au profil.
+    if (!savedAccess && !savedRefresh) {
       setIsLoading(false);
       return;
     }
@@ -76,10 +182,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     } catch {
       savedUser = null;
     }
-
     setAccessToken(savedAccess);
     setUser(savedUser);
-    if (savedUser) setIsLoading(false);
 
     const validate = async () => {
       try {
@@ -88,11 +192,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
         if (res.code === 200 && res.data) {
           setUser(res.data);
+          setAccessToken(localStorage.getItem('access_token'));
           localStorage.setItem('user', JSON.stringify(res.data));
         } else if (res.code === 401) {
+          // Renouvellement impossible : la session est vraiment terminée.
           clearSession();
         }
       } catch (error) {
+        // Serveur injoignable : ce n'est pas un token invalide, on garde la session.
         console.warn('Serveur injoignable, session conservée.', error);
       } finally {
         if (!cancelled) setIsLoading(false);
@@ -111,7 +218,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     localStorage.setItem('refresh_token', refresh);
     localStorage.setItem('user', JSON.stringify(newUser));
     setAccessToken(access);
+    setHasSession(true);
     setUser(newUser);
+    setActiveTab('home');
   };
 
   const logout = async () => {
@@ -141,6 +250,143 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
+  const currentUser: UserProfile = {
+    id: user?.id || '',
+    firstName: user?.first_name || '',
+    lastName: user?.last_name || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    city: user?.city || '',
+    title: user?.title || '',
+    bio: user?.bio || '',
+    skills: user?.skills ? user.skills.split(',').map((skill) => skill.trim()) : [],
+    githubUrl: user?.github_url,
+    linkedinUrl: user?.linkedin_url,
+    role: user?.is_mentor ? 'mentor' : 'member',
+    status: 'active',
+    isInTalentDirectory: talentDirectoryConsent ?? true,
+    joinedAt: '',
+    avatarUrl: user?.avatar || undefined,
+    completedSteps: {
+      registered: true,
+      validated: true,
+      firstWorkshopAttended: false,
+      firstProjectSubmitted: false,
+      mentorRole: Boolean(user?.is_mentor),
+    },
+  };
+
+  const votePollOption = (optionId: string) => {
+    if (hasVotedPoll) {
+      showToast('Vous avez déjà voté pour un atelier.', 'info');
+      return;
+    }
+    setWorkshopPoll((options) =>
+      options.map((option) =>
+        option.id === optionId ? { ...option, votes: option.votes + 1 } : option
+      )
+    );
+    setHasVotedPoll(true);
+  };
+
+  const addForumQuestion = (title: string, content: string, tags: string[]) => {
+    setForumQuestions((questions) => [
+      {
+        id: crypto.randomUUID(),
+        title,
+        content,
+        tags,
+        authorName: `${currentUser.firstName} ${currentUser.lastName}`.trim(),
+        authorCity: currentUser.city,
+        authorRole: currentUser.title || 'Membre',
+        date: new Date().toISOString().slice(0, 10),
+        answersCount: 0,
+        upvotes: 0,
+        isResolved: false,
+      },
+      ...questions,
+    ]);
+    showToast('Votre question a été publiée.');
+  };
+
+  const upvoteForumQuestion = (questionId: string) => {
+    setForumQuestions((questions) =>
+      questions.map((question) =>
+        question.id === questionId
+          ? { ...question, upvotes: question.upvotes + 1 }
+          : question
+      )
+    );
+  };
+
+  const registerForEvent = (
+    eventId: string,
+    details: { name: string; email: string; phone: string }
+  ) => {
+    const existingRegistration = registrations.find(
+      (registration) =>
+        registration.eventId === eventId &&
+        registration.userEmail.toLowerCase() === details.email.toLowerCase()
+    );
+    if (existingRegistration) {
+      return { success: false };
+    }
+
+    const ticketCode = `CEL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    setRegistrations((current) => [
+      ...current,
+      {
+        id: crypto.randomUUID(),
+        eventId,
+        userId: currentUser.id,
+        userName: details.name,
+        userEmail: details.email,
+        userPhone: details.phone,
+        registeredAt: new Date().toISOString(),
+        status: 'confirmed',
+        attended: false,
+        ticketCode,
+      },
+    ]);
+    return { success: true, ticketCode };
+  };
+
+  const cancelRegistration = (registrationId: string) => {
+    setRegistrations((current) =>
+      current.filter((registration) => registration.id !== registrationId)
+    );
+  };
+
+  const toggleTalentDirectoryConsent = (enabled: boolean) => {
+    setTalentDirectoryConsent(enabled);
+    setUsers((current) =>
+      current.map((profile) =>
+        profile.id === currentUser.id
+          ? { ...profile, isInTalentDirectory: enabled }
+          : profile
+      )
+    );
+  };
+
+  const submitMembership: AppContextType['submitMembership'] = (profile) => {
+    setUsers((current) => [
+      {
+        ...profile,
+        id: crypto.randomUUID(),
+        status: 'pending',
+        joinedAt: new Date().toISOString().slice(0, 10),
+        completedSteps: {
+          registered: true,
+          validated: false,
+          firstWorkshopAttended: false,
+          firstProjectSubmitted: false,
+          mentorRole: false,
+        },
+      },
+      ...current,
+    ]);
+  };
+
   const showToast = (
     message: string,
     type: 'success' | 'error' | 'info' = 'info'
@@ -155,17 +401,40 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     <AppContext.Provider
       value={{
         user,
+        currentUser,
         accessToken,
-        isAuthenticated: !!accessToken && !!user,
+        isAuthenticated: hasSession && !!user,
         isLoading,
         loginWithTokens,
         logout,
         refreshProfile,
         activeTab,
         setActiveTab,
+        events,
+        users,
+        projects,
+        partners,
+        news,
+        trainingResources,
+        forumQuestions,
+        registrations,
+        workshopPoll,
+        votePollOption,
+        hasVotedPoll,
+        addForumQuestion,
+        upvoteForumQuestion,
+        registerForEvent,
+        cancelRegistration,
+        toggleTalentDirectoryConsent,
+        submitMembership,
         toast,
+        toastMessage: toast?.message ?? null,
         showToast,
         hideToast,
+        isSearchOpen,
+        setIsSearchOpen,
+        certificateModalData,
+        setCertificateModalData,
       }}
     >
       {children}

@@ -10,12 +10,12 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 import os
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
-from datetime import timedelta
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -29,7 +29,8 @@ load_dotenv(BASE_DIR / '.env')
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in {'true', '1', 'yes'}
+# Désactivé par défaut : en local, mettez DJANGO_DEBUG=True dans le fichier .env.
+DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() in {'true', '1', 'yes'}
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get(
@@ -38,7 +39,8 @@ SECRET_KEY = os.environ.get(
 )
 if not SECRET_KEY:
     raise ImproperlyConfigured(
-        "DJANGO_SECRET_KEY doit être défini quand DJANGO_DEBUG est désactivé."
+        "DJANGO_SECRET_KEY doit être défini quand DJANGO_DEBUG est désactivé "
+        "(en local, ajoutez DJANGO_DEBUG=True dans le fichier .env)."
     )
 
 ALLOWED_HOSTS = [
@@ -66,16 +68,15 @@ INSTALLED_APPS = [
     'api',
 
     'rest_framework',
-    'rest_framework.authtoken',
     'drf_yasg',
-    
+
     'corsheaders',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',   # doit être le plus haut possible
+    'corsheaders.middleware.CorsMiddleware',  # doit être le plus haut possible
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -120,6 +121,7 @@ REST_FRAMEWORK = {
         'register': '10/hour',
         'password': '5/hour',
         'google': '10/min',
+        'github': '10/min',
         'password_reset': '5/hour',
     },
     'DEFAULT_RENDERER_CLASSES': [
@@ -131,6 +133,12 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'AUTH_HEADER_TYPES': ('Bearer',),
+    # Pour révoquer les refresh tokens à la déconnexion :
+    #  1. ajouter 'rest_framework_simplejwt.token_blacklist' à INSTALLED_APPS
+    #  2. lancer `python manage.py migrate`
+    #  3. décommenter les deux lignes suivantes
+    # 'ROTATE_REFRESH_TOKENS': True,
+    # 'BLACKLIST_AFTER_ROTATION': True,
 }
 
 SWAGGER_SETTINGS = {
@@ -144,14 +152,17 @@ SWAGGER_SETTINGS = {
     },
 }
 
+# GitHub OAuth (l'URL de callback doit être identique à celle enregistrée chez GitHub
+# et à VITE_GITHUB_REDIRECT_URI côté front)
 GITHUB_CLIENT_ID = os.environ.get('GITHUB_CLIENT_ID', '')
 GITHUB_CLIENT_SECRET = os.environ.get('GITHUB_CLIENT_SECRET', '')
 GITHUB_REDIRECT_URI = os.environ.get(
-    'GITHUB_REDIRECT_URI', 'http://localhost:5173/auth/github/callback'
+    'GITHUB_REDIRECT_URI', 'http://localhost:3000/auth/github/callback'
 )
 
 # Google Sign-In (Client ID de type "Web application"), lu depuis le .env
 GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
+
 
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
@@ -208,15 +219,16 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+
+# Email (Resend)
 RESEND_API_KEY = os.environ.get('RESEND_API_KEY')
 RESEND_FROM_EMAIL = "La Cellule <onboarding@resend.dev>"  # doit être un domaine vérifié sur Resend
 
+
+# CORS : origines autorisées à appeler l'API depuis le navigateur.
+# CORS_ALLOW_CREDENTIALS est inutile ici : l'authentification passe par
+# l'en-tête Authorization (JWT), pas par des cookies.
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
 ]
-
-# Ou pour le développement uniquement :
-# CORS_ALLOW_ALL_ORIGINS = True
-
-CORS_ALLOW_CREDENTIALS = True   # utile si tu envoies des cookies plus tard

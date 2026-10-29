@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/authService';
+import { GoogleAuthButton } from '../common/GoogleAuthButton';
 import {
   User,
   Mail,
@@ -56,7 +57,6 @@ export const RegisterView: React.FC = () => {
         // Utilisation de loginWithTokens avec access et refresh
         loginWithTokens(res.data.access, res.data.refresh, res.data.user);
         showToast(res.message || 'Compte créé avec succès !', 'success');
-        setActiveTab('dashboard');
       } else {
         const errorData = res.data as any;
 
@@ -156,11 +156,11 @@ export const RegisterView: React.FC = () => {
             </span>
           </div>
 
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+          <div className="space-y-1 text-center">
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
               Créer votre Profil Membre
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500">
+            <p className="text-xs text-slate-500">
               Remplissez les informations ci-dessous pour accéder directement à la plateforme.
             </p>
           </div>
@@ -322,6 +322,17 @@ export const RegisterView: React.FC = () => {
               )}
             </button>
           </form>
+
+          <div className="space-y-3">
+            <div className="relative flex items-center">
+              <span className="h-px flex-1 bg-slate-200" />
+              <span className="px-3 text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                ou créer un compte avec
+              </span>
+              <span className="h-px flex-1 bg-slate-200" />
+            </div>
+            <GoogleAuthButton agreeTerms={agreeTerms} requireTerms />
+          </div>
 
           <div className="pt-3 border-t border-slate-100 text-center">
             <p className="text-xs text-slate-600">

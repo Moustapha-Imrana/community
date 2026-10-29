@@ -3,11 +3,11 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from rest_framework import permissions, status
-from rest_framework.authtoken.models import Token
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .serializers import UserSerializer
+from .tokens import issue_tokens
 
 User = get_user_model()
 
@@ -28,15 +28,27 @@ class GithubLoginView(APIView):
   """Connexion / inscription via GitHub (flux OAuth avec code d'autorisation)."""
 
   permission_classes = [permissions.AllowAny]
+  authentication_classes = []  # route publique : un token périmé ne doit pas la bloquer
   throttle_scope = "github"
 
   def post(self, request):
     code = request.data.get("code")
     if not code:
       return _error("Code GitHub manquant.")
+    if not all(
+        (
+            settings.GITHUB_CLIENT_ID,
+            settings.GITHUB_CLIENT_SECRET,
+            settings.GITHUB_REDIRECT_URI,
+        )
+    ):
+      return _error(
+          "La connexion GitHub n'est pas configurée sur le serveur.",
+          status.HTTP_503_SERVICE_UNAVAILABLE,
+      )
 
     try:
-      # 1. Échange du code (usage unique) contre un access token.
+      # 1. Échange du code (usage unique) contre un access token GitHub.
       token_res = _session.post(
           GITHUB_TOKEN_URL,
           data={
@@ -103,10 +115,9 @@ class GithubLoginView(APIView):
     elif not user.is_active:
       return _error("Compte désactivé.")
 
-    token, _ = Token.objects.get_or_create(user=user)
     return Response(
         {
-            "token": token.key,
+            **issue_tokens(user),
             "user": UserSerializer(user, context={"request": request}).data,
             "created": created,
         },

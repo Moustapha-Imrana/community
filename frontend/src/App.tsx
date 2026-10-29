@@ -27,9 +27,14 @@ import { DataSimulatorView } from './components/views/DataSimulatorView';
 import { ChallengeView } from './components/views/ChallengeView';
 import { MessagesView } from './components/views/MessagesView';
 import { GalleryView } from './components/views/GalleryView';
+import { GithubCallbackView } from './components/views/GithubCallbackView';
 
 const MainContent: React.FC = () => {
   const { activeTab, isAuthenticated } = useApp();
+
+  if (window.location.pathname === '/auth/github/callback') {
+    return <GithubCallbackView />;
+  }
 
   // Visitors only have access to public pages.
   if (!isAuthenticated) {
@@ -45,6 +50,7 @@ const MainContent: React.FC = () => {
       {activeTab === 'landing' && <LandingView />}
       {activeTab === 'login' && <LoginView />}
       {activeTab === 'register' && <RegisterView />}
+      {activeTab === 'dashboard' && <HomeView />}
       {activeTab === 'home' && <HomeView />}
       {activeTab === 'about' && <AboutView />}
       {activeTab === 'poles' && <PolesView />}
@@ -68,9 +74,21 @@ const MainContent: React.FC = () => {
 };
 
 const AppShell: React.FC = () => {
-  const { activeTab, isAuthenticated } = useApp();
+  const { activeTab, isAuthenticated, isLoading } = useApp();
   const showSidebar = !['landing', 'login', 'register'].includes(activeTab);
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
+
+  if (isLoading) {
+    return (
+      <div
+        className="flex min-h-dvh items-center justify-center bg-white text-sm text-slate-600"
+        role="status"
+        aria-live="polite"
+      >
+        Restauration de votre session...
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh w-full bg-white text-slate-900 transition-colors">

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/authService';
 import { Loader2, CheckCircle, XCircle } from 'lucide-react';
@@ -7,13 +7,26 @@ export const GithubCallbackView: React.FC = () => {
   const { loginWithTokens, setActiveTab, showToast } = useApp();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('Connexion avec GitHub en cours...');
+  const callbackStarted = useRef(false);
 
   useEffect(() => {
+    if (callbackStarted.current) return;
+    callbackStarted.current = true;
+
     const handleCallback = async () => {
       try {
         const urlParams = new URLSearchParams(window.location.search);
         const code = urlParams.get('code');
         const error = urlParams.get('error');
+        const state = urlParams.get('state');
+        const expectedState = sessionStorage.getItem('github_oauth_state');
+        sessionStorage.removeItem('github_oauth_state');
+
+        if (!state || !expectedState || state !== expectedState) {
+          throw new Error('État de sécurité GitHub invalide. Relancez la connexion.');
+        }
+
+        window.history.replaceState({}, document.title, '/auth/github/callback');
 
         if (error) {
           setStatus('error');
@@ -52,7 +65,6 @@ export const GithubCallbackView: React.FC = () => {
           );
 
           window.history.replaceState({}, document.title, '/');
-          setTimeout(() => setActiveTab('dashboard'), 1200);
         } else {
           const errorMsg =
             (res.data as any)?.error ||
@@ -65,10 +77,13 @@ export const GithubCallbackView: React.FC = () => {
           setTimeout(() => setActiveTab('login'), 3000);
         }
       } catch (err) {
-        console.error(err);
+        console.error('Erreur de callback GitHub:', err);
         setStatus('error');
-        setMessage('Impossible de contacter le serveur.');
-        showToast('Erreur réseau. Réessaie plus tard.', 'error');
+        const errorMessage =
+          err instanceof Error ? err.message : 'Impossible de contacter le serveur.';
+        setMessage(errorMessage);
+        showToast(errorMessage, 'error');
+        window.history.replaceState({}, document.title, '/');
         setTimeout(() => setActiveTab('login'), 3000);
       }
     };

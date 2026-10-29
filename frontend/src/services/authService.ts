@@ -96,9 +96,13 @@ export const authService = {
   /**
    * Connexion / Inscription via Google
    */
-  async googleLogin(credential: string): Promise<ApiResponse<AuthResponse>> {
+  async googleLogin(
+    credential: string,
+    agreeTerms = false
+  ): Promise<ApiResponse<AuthResponse>> {
     return apiClient.post<AuthResponse>('/auth/google/', {
       credential,
+      agree_terms: agreeTerms,
     });
   },
 
