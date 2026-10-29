@@ -264,9 +264,14 @@ const NotificationsMenu = memo(function NotificationsMenu({
 export const Topbar: React.FC<TopbarProps> = ({ onMenuClick, notifications = [], onMarkAllRead }) => {
   const { activeTab, currentUser, setActiveTab, setIsSearchOpen, logout } = useApp();
   const [open, setOpen] = useState(false);
+  const [avatarUnavailable, setAvatarUnavailable] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const closeAccount = useCallback(() => setOpen(false), []);
   useDismiss(open, rootRef, closeAccount);
+
+  useEffect(() => {
+    setAvatarUnavailable(false);
+  }, [currentUser.avatarUrl]);
 
   const navigateTo = useCallback(
     (tabId: string) => {
@@ -396,7 +401,16 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick, notifications = [],
             >
               <span className="relative shrink-0">
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-xs font-bold text-white">
-                  {initials}
+                  {currentUser.avatarUrl && !avatarUnavailable ? (
+                    <img
+                      src={currentUser.avatarUrl}
+                      alt=""
+                      onError={() => setAvatarUnavailable(true)}
+                      className="h-full w-full rounded-full object-cover"
+                    />
+                  ) : (
+                    initials
+                  )}
                 </span>
                 <span
                   className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500"
@@ -420,7 +434,16 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick, notifications = [],
               >
                 <div className="mb-1 flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-700 text-sm font-bold text-white">
-                    {initials}
+                    {currentUser.avatarUrl && !avatarUnavailable ? (
+                      <img
+                        src={currentUser.avatarUrl}
+                        alt=""
+                        onError={() => setAvatarUnavailable(true)}
+                        className="h-full w-full rounded-full object-cover"
+                      />
+                    ) : (
+                      initials
+                    )}
                   </span>
                   <div className="min-w-0">
                     <div className="truncate text-xs font-bold text-slate-900">{fullName}</div>

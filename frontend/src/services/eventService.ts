@@ -1,43 +1,38 @@
 import { apiClient, ApiResponse } from '../lib/apiClient';
 
-export interface Speaker {
-  name: string;
-  role: string;
-}
-
 export interface CommunityEvent {
-  id: string; // UUID de l'événement
+  id_event: string;
   title: string;
-  poleId: number;
-  poleName: string;
+  pole_id: number;
+  pole_name: string;
   category: string;
   summary: string;
   description: string;
+  prerequisites?: string | null;
+  materials_provided?: string | null;
   location: string;
   city: string;
   date: string;
   time: string;
   duration: string;
-  maxAttendees: number;
-  currentAttendees: number;
-  waitingListCount: number;
-  isOnline: boolean;
-  meetingLink?: string;
-  isFeatured: boolean;
-  speakers?: Speaker[];
-  prerequisites?: string[];
-  materialsProvided?: string[];
+  max_attendees: number;
+  current_attendees: number;
+  waiting_list_count: number;
+  is_online: boolean;
+  meeting_link?: string | null;
+  is_featured: boolean;
 }
 
 export interface EventRegistrationPayload {
   name: string;
   email: string;
-  phone: string;
+  phone?: string;
 }
 
-export interface EventRegistrationResponse {
+export interface MyEventRegistration {
   id: string;
   event: string;
+  event_detail: CommunityEvent;
   name: string;
   email: string;
   phone: string;
@@ -46,36 +41,45 @@ export interface EventRegistrationResponse {
 
 export const eventService = {
   /**
-   * Récupérer la liste de tous les événements
+   * Liste de tous les événements
    */
   async getEvents(): Promise<ApiResponse<CommunityEvent[]>> {
     return apiClient.get<CommunityEvent[]>('/events/');
   },
 
   /**
-   * Récupérer les détails d'un événement spécifique par son ID (UUID)
+   * Détail d'un événement (UUID = id_event)
    */
   async getEventDetail(id: string): Promise<ApiResponse<CommunityEvent>> {
     return apiClient.get<CommunityEvent>(`/events/${id}/`);
   },
 
   /**
-   * Créer un nouvel événement (réservé aux administrateurs)
+   * Créer un événement (authentifié)
    */
-  async createEvent(payload: Partial<CommunityEvent>): Promise<ApiResponse<CommunityEvent>> {
+  async createEvent(
+    payload: Partial<CommunityEvent>
+  ): Promise<ApiResponse<CommunityEvent>> {
     return apiClient.post<CommunityEvent>('/events/create/', payload);
   },
 
   /**
-   * Enregistrer une participation à un événement (Stockage BDD backend)
+   * S'inscrire à un événement
    */
   async registerToEvent(
     eventId: string,
     payload: EventRegistrationPayload
-  ): Promise<ApiResponse<EventRegistrationResponse>> {
-    return apiClient.post<EventRegistrationResponse>('/events/register/', {
+  ): Promise<ApiResponse<MyEventRegistration>> {
+    return apiClient.post<MyEventRegistration>('/events/register/', {
       event: eventId,
       ...payload,
     });
+  },
+
+  /**
+   * Mes inscriptions (utilisateur connecté)
+   */
+  async getMyRegistrations(): Promise<ApiResponse<MyEventRegistration[]>> {
+    return apiClient.get<MyEventRegistration[]>('/events/my-registrations/');
   },
 };

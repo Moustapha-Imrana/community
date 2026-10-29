@@ -1,46 +1,20 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
-  HelpCircle,
+  Facebook,
+  Linkedin,
   Mail,
+  MapPin,
+  MessageCircle,
   Send,
-  ChevronDown
 } from 'lucide-react';
 
 export const ContactView: React.FC = () => {
   const { showToast } = useApp();
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [contactMessage, setContactMessage] = useState('');
-
-  const faqs = [
-    {
-      q: "L'adhésion à La Cellule est-elle payante ?",
-      a: "Non, l'adhésion est totalement gratuite. La Cellule est un collectif bénévole fondé sur la solidarité. Des contributions volontaires (dons de matériel, participation au carburant du groupe électrogène lors des délestages ou à l'achat d'eau minérale pour les ateliers) sont possibles pour ceux qui souhaitent soutenir la communauté."
-    },
-    {
-      q: "Je suis débutant(e) sans expérience, puis-je m'inscrire ?",
-      a: "Absolument ! Notre mission fondamentale est justement d'aider les débutants et autodidactes à acquérir des compétences pratiques. Nous organisons un parcours débutant dédié (Linux, Git, Python) et instaurons un tutorat bienveillant par binômes pour que personne ne reste bloqué."
-    },
-    {
-      q: "Où se déroulent les ateliers physiques ?",
-      a: "Les ateliers de Niamey se tiennent principalement au Campus Numérique Francophone (CNF) de l'Université Abdou Moumouni (UAM) ou dans des espaces partenaires. Ces salles disposent d'une climatisation et d'une alimentation secourue par groupe électrogène pour pallier les coupures Nigelec."
-    },
-    {
-      q: "Dois-je impérativement venir avec un ordinateur portable ?",
-      a: "C'est préférable pour pratiquer directement, mais ce n'est pas éliminatoire. À chaque début d'atelier, nous constituons des binômes (Pair Programming) pour associer un participant sans PC à un collègue équipé."
-    },
-    {
-      q: "Comment participer si j'habite à Zinder, Maradi ou Tahoua ?",
-      a: "La Cellule a vocation à couvrir tout le Niger. Nous structurons des relais régionaux (déjà amorcés à Zinder et Maradi). De plus, nos supports de cours sont spécialement conçus pour être ultra-légers (< 50 Ko) afin d'être téléchargés facilement même sur connexion 3G instable."
-    },
-    {
-      q: "Comment accéder au groupe Telegram / WhatsApp officiel ?",
-      a: "Pour garantir la sécurité et la qualité des échanges, l'accès à nos salons est réservé aux membres dont le profil a été validé par le comité d'adhésion. Remplissez le formulaire de la page « Rejoindre », et le lien vous sera transmis sous 24 heures."
-    }
-  ];
 
   const handleContactSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,129 +25,159 @@ export const ContactView: React.FC = () => {
   };
 
   return (
-    <div className="w-full px-4 sm:px-5 lg:px-6 xl:px-8 2xl:px-8 py-10 space-y-12 bg-white animate-fade-in">
-      
-      {/* Header */}
-      <div className="w-full space-y-3">
+    <div className="w-full bg-white px-4 py-10 animate-fade-in sm:px-5 lg:px-6 xl:px-8 2xl:px-8">
+      <div className="mx-auto w-full max-w-6xl space-y-8">
         <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-          Foire Aux Questions & Contact
+          Contacter la communauté
         </h1>
         <p className="text-sm text-slate-600">
-          Tout ce que vous devez savoir pour démarrer avec La Cellule Niger.
+          Une question ou une suggestion ? Écrivez à l’équipe de La Cellule Niger.
         </p>
-      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-        
-        {/* FAQ Accordion */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2 text-blue-700 font-bold text-base mb-2">
-            <HelpCircle className="w-5 h-5 text-blue-600" />
-            <span>Questions Fréquentes (FAQ)</span>
+        <div className="grid items-stretch gap-6 lg:grid-cols-2">
+          {/* Contact Form */}
+          <div className="flex h-full flex-col space-y-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold text-slate-900">
+                Envoyer un message au secrétariat
+              </h2>
+              <p className="text-xs text-slate-500">
+                Une question spécifique ou une suggestion ? Écrivez-nous directement.
+              </p>
+            </div>
+
+            <form onSubmit={handleContactSubmit} className="flex flex-1 flex-col space-y-4 text-xs">
+              <div>
+                <label className="mb-1 block font-medium text-slate-800">
+                  Votre Nom Complet
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={contactName}
+                  onChange={e => setContactName(e.target.value)}
+                  placeholder="Ex: Adamou Moussa"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-medium text-slate-800">
+                  Votre Adresse E-mail
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={contactEmail}
+                  onChange={e => setContactEmail(e.target.value)}
+                  placeholder="adamou@gmail.com"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div className="flex flex-1 flex-col">
+                <label className="mb-1 block font-medium text-slate-800">
+                  Votre Message
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  value={contactMessage}
+                  onChange={e => setContactMessage(e.target.value)}
+                  placeholder="Expliquez votre demande ou suggestion..."
+                  className="min-h-24 w-full flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 font-bold text-white shadow-xs transition hover:bg-blue-700"
+              >
+                <Send className="h-4 w-4" />
+                <span>Envoyer le Message</span>
+              </button>
+            </form>
+
+            <div className="flex flex-col gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <a
+                href="mailto:contact@lacellule.ne"
+                className="inline-flex items-center gap-2 hover:text-blue-700"
+              >
+                <Mail className="h-4 w-4" />
+                contact@lacellule.ne
+              </a>
+              <span className="inline-flex items-center gap-2">
+                <MapPin className="h-4 w-4" />
+                Niamey, Niger
+              </span>
+            </div>
           </div>
 
-          <div className="space-y-3">
-            {faqs.map((faq, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div
-                  key={idx}
-                  className="rounded-2xl bg-white border border-slate-200 overflow-hidden shadow-xs transition"
-                >
-                  <button
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="w-full p-4 text-left font-bold text-xs sm:text-sm text-slate-900 flex items-center justify-between gap-3 focus:outline-none"
-                  >
-                    <span>{faq.q}</span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
-                        isOpen ? 'rotate-180 text-blue-600' : ''
-                      }`}
-                    />
-                  </button>
+          <section
+            className="flex h-full flex-col space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8"
+            aria-labelledby="social-contact-heading"
+          >
+            <div>
+              <h2
+                id="social-contact-heading"
+                className="text-lg font-bold text-slate-900"
+              >
+                Retrouvez-nous sur les réseaux
+              </h2>
+              <p className="mt-1 text-xs text-slate-600">
+                Suivez les actualités et échangez avec la communauté.
+              </p>
+            </div>
 
-                  {isOpen && (
-                    <div className="px-4 pb-4 pt-1 text-xs text-slate-600 border-t border-slate-100 leading-relaxed bg-slate-50/50">
-                      {faq.a}
-                    </div>
-                  )}
+            <div className="flex flex-1 flex-col gap-3">
+              <div className="flex flex-1 items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50/50 p-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+                  <Facebook className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900">Facebook</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    Suivez les actualités de La Cellule Niger.
+                  </p>
                 </div>
-              );
-            })}
-          </div>
+                <span className="ml-auto shrink-0 rounded-lg bg-white px-2.5 py-2 text-center text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
+                  Bientôt
+                </span>
+              </div>
+
+              <div className="flex flex-1 items-center gap-4 rounded-2xl border border-sky-200 bg-sky-50/50 p-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                  <Linkedin className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900">LinkedIn</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    Retrouvez nos activités et annonces professionnelles.
+                  </p>
+                </div>
+                <span className="ml-auto shrink-0 rounded-lg bg-white px-2.5 py-2 text-center text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
+                  Bientôt
+                </span>
+              </div>
+
+              <div className="flex flex-1 items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                  <MessageCircle className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900">WhatsApp</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                    Rejoignez les échanges du groupe communautaire.
+                  </p>
+                </div>
+                <span className="ml-auto shrink-0 rounded-lg bg-white px-2.5 py-2 text-center text-[11px] font-semibold text-slate-500 ring-1 ring-slate-200">
+                  Bientôt
+                </span>
+              </div>
+            </div>
+          </section>
         </div>
-
-        {/* Contact Form */}
-        <div className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-6">
-          <div className="space-y-1">
-            <h3 className="text-lg font-bold text-slate-900">
-              Envoyer un message au secrétariat
-            </h3>
-            <p className="text-xs text-slate-500">
-              Une question spécifique ou une suggestion ? Écrivez-nous directement.
-            </p>
-          </div>
-
-          <form onSubmit={handleContactSubmit} className="space-y-4 text-xs">
-            <div>
-              <label className="block text-slate-800 font-medium mb-1">
-                Votre Nom Complet
-              </label>
-              <input
-                type="text"
-                required
-                value={contactName}
-                onChange={e => setContactName(e.target.value)}
-                placeholder="Ex: Adamou Moussa"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-800 font-medium mb-1">
-                Votre Adresse E-mail
-              </label>
-              <input
-                type="email"
-                required
-                value={contactEmail}
-                onChange={e => setContactEmail(e.target.value)}
-                placeholder="adamou@gmail.com"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-800 font-medium mb-1">
-                Votre Message
-              </label>
-              <textarea
-                required
-                rows={4}
-                value={contactMessage}
-                onChange={e => setContactMessage(e.target.value)}
-                placeholder="Expliquez votre demande ou suggestion..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="w-full py-3 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center justify-center gap-2 transition"
-            >
-              <Send className="w-4 h-4" />
-              <span>Envoyer le Message</span>
-            </button>
-          </form>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Email : contact@lacellule.ne</span>
-            <span>Niamey, Niger</span>
-          </div>
-        </div>
-
       </div>
-
     </div>
   );
 };

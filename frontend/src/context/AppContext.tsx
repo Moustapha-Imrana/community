@@ -54,7 +54,12 @@ interface AppContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
 
-  loginWithTokens: (access: string, refresh: string, user: User) => void;
+  loginWithTokens: (
+    access: string,
+    refresh: string,
+    user: User,
+    redirectToHome?: boolean
+  ) => void;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 
@@ -213,27 +218,33 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     };
   }, []);
 
-  const loginWithTokens = (access: string, refresh: string, newUser: User) => {
+  const loginWithTokens = (
+    access: string,
+    refresh: string,
+    newUser: User,
+    redirectToHome = true
+  ) => {
     localStorage.setItem('access_token', access);
     localStorage.setItem('refresh_token', refresh);
     localStorage.setItem('user', JSON.stringify(newUser));
     setAccessToken(access);
     setHasSession(true);
     setUser(newUser);
-    setActiveTab('home');
+    if (redirectToHome) setActiveTab('home');
   };
 
   const logout = async () => {
-    try {
-      if (accessToken) {
-        await authService.logout();
+    const logoutRequest = accessToken ? authService.logout() : null;
+    clearSession();
+    setActiveTab('landing');
+    showToast('Déconnexion réussie', 'success');
+
+    if (logoutRequest) {
+      try {
+        await logoutRequest;
+      } catch (error) {
+        console.error('Erreur lors du logout backend:', error);
       }
-    } catch (error) {
-      console.error('Erreur lors du logout backend:', error);
-    } finally {
-      clearSession();
-      setActiveTab('landing');
-      showToast('Déconnexion réussie', 'success');
     }
   };
 
