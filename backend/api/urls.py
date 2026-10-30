@@ -2,7 +2,7 @@ from django.urls import path
 from drf_yasg import openapi
 from drf_yasg.views import get_schema_view
 from rest_framework.permissions import AllowAny
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from accounts.google_auth import GoogleLoginView
 from accounts.github_auth import GithubLoginView
@@ -82,8 +82,7 @@ urlpatterns = [
     path("auth/google/", GoogleLoginView.as_view(), name="api_google_login"),
     path("auth/github/", GithubLoginView.as_view(), name="api_github_login"),
 
-    # JWT
-    path("auth/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
+    # JWT : renouvellement (la route auth/token/, connexion sans limite de débit, est supprimée)
     path("auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
 
     # Docs

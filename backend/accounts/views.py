@@ -1,104 +1,114 @@
-from django.contrib.auth import get_user_model
+import logging
+
+import resend
 from django.conf import settings
-from django.utils import timezone
+from django.contrib.auth import get_user_model
+from django.utils import timezone  # noqa: F401  (conservé pour compatibilité)
 from rest_framework import generics, permissions, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.tokens import RefreshToken
-import resend
+from rest_framework_simplejwt.tokens import RefreshToken  # noqa: F401  (conservé pour compatibilité)
 
 from .models import PasswordResetOTP
 from .serializers import (
     ChangePasswordSerializer,
-    RegisterSerializer,
-    UserSerializer,
-    LoginSerializer,
-    GoogleLoginSerializer,
     GithubLoginSerializer,
+    GoogleLoginSerializer,
+    LoginSerializer,
+    RegisterSerializer,
     RequestPasswordResetSerializer,
-    VerifyOTPSerializer,
     ResetPasswordSerializer,
+    UserSerializer,
+    VerifyOTPSerializer,
 )
+from .tokens import blacklist_refresh, issue_tokens, revoke_all_refresh_tokens
 
+logger = logging.getLogger(__name__)
 User = get_user_model()
 
 # Configuration Resend
 resend.api_key = getattr(settings, "RESEND_API_KEY", None)
 
+
 def get_tokens_for_user(user):
-    """Génère une paire de tokens JWT (access et refresh) pour un utilisateur."""
-    refresh = RefreshToken.for_user(user)
-    return {
-        "refresh": str(refresh),
-        "access": str(refresh.access_token),
-    }
+    """Génère une paire de tokens JWT (access et refresh) pour un utilisateur.
+
+    Conservée pour compatibilité avec le code qui l'importe depuis ce module ;
+    elle délègue à issue_tokens (accounts/tokens.py).
+    """
+    return issue_tokens(user)
 
 
 class RegisterView(generics.CreateAPIView):
-  """Inscription : renvoie directement les tokens JWT et le profil."""
+    """Inscription : renvoie directement les tokens JWT et le profil."""
 
-  serializer_class = RegisterSerializer
-  permission_classes = [permissions.AllowAny]
-  throttle_scope = "register"
+    serializer_class = RegisterSerializer
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []  # route publique : un token périmé ne doit pas la bloquer
+    throttle_scope = "register"
 
-  def create(self, request, *args, **kwargs):
-    serializer = self.get_serializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
-    user = serializer.save()
-    tokens = get_tokens_for_user(user)
-    return Response(
-        {
-            **tokens,
-            "user": UserSerializer(user, context={"request": request}).data,
-        },
-        status=status.HTTP_201_CREATED,
-    )
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return Response(
+            {
+                **issue_tokens(user),
+                "user": UserSerializer(user, context={"request": request}).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class LoginView(generics.GenericAPIView):
-  """Connexion par email ou username : retourne les tokens JWT."""
+    """Connexion par email ou username : retourne les tokens JWT."""
 
-  serializer_class = LoginSerializer
-  permission_classes = [permissions.AllowAny]
-  throttle_scope = "login"
+    serializer_class = LoginSerializer  # sert à la documentation Swagger
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_scope = "login"
 
-  def post(self, request):
-    identifier = str(request.data.get("email") or request.data.get("username") or "").strip()
-    password = request.data.get("password")
+    def post(self, request):
+        identifier = str(request.data.get("email") or request.data.get("username") or "").strip()
+        password = request.data.get("password")
 
-    if not identifier or not password:
-      return Response(
-          {"error": "Identifiants requis."}, status=status.HTTP_400_BAD_REQUEST
-      )
+        if not identifier or not password:
+            return Response(
+                {"error": "Identifiants requis."}, status=status.HTTP_400_BAD_REQUEST
+            )
 
-    lookup = (
-        {"email__iexact": identifier}
-        if "@" in identifier
-        else {"username": identifier}
-    )
-    user = User.objects.filter(**lookup).first()
+        lookup = (
+            {"email__iexact": identifier}
+            if "@" in identifier
+            else {"username": identifier}
+        )
+        user = User.objects.filter(**lookup).first()
 
-    if user is None:
-      User().set_password(password)
-    elif user.check_password(password) and user.is_active:
-      tokens = get_tokens_for_user(user)
-      return Response(
-          {
-              **tokens,
-              "user": UserSerializer(user, context={"request": request}).data,
-          },
-          status=status.HTTP_200_OK,
-      )
+        if user is None:
+            # Hash factice : égalise le temps de réponse (anti-énumération de comptes).
+            User().set_password(password)
+        elif user.check_password(password) and user.is_active:
+            return Response(
+                {
+                    **issue_tokens(user),
+                    "user": UserSerializer(user, context={"request": request}).data,
+                },
+                status=status.HTTP_200_OK,
+            )
 
-    return Response(
-        {"error": "Identifiants incorrects."},
-        status=status.HTTP_400_BAD_REQUEST,
-    )
+        return Response(
+            {"error": "Identifiants incorrects."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
 
 
 class GoogleLoginView(generics.GenericAPIView):
-    """Connexion / Inscription via Google."""
+    """Connexion / Inscription via Google.
+
+    ATTENTION : vue factice, non utilisée. La vraie connexion Google est dans
+    accounts/google_auth.py (c'est elle que urls.py importe).
+    """
     serializer_class = GoogleLoginSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -107,7 +117,11 @@ class GoogleLoginView(generics.GenericAPIView):
 
 
 class GithubLoginView(generics.GenericAPIView):
-    """Connexion / Inscription via GitHub."""
+    """Connexion / Inscription via GitHub.
+
+    ATTENTION : vue factice, non utilisée. La vraie connexion GitHub est dans
+    accounts/github_auth.py (c'est elle que urls.py importe).
+    """
     serializer_class = GithubLoginSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -116,54 +130,62 @@ class GithubLoginView(generics.GenericAPIView):
 
 
 class LogoutView(APIView):
-  """Déconnexion (côté client, suppression des tokens, ou blacklist optionnelle)."""
+    """
+    Déconnexion : révoque le refresh token envoyé dans le corps ({"refresh": "..."}).
+    La révocation n'est effective que si 'rest_framework_simplejwt.token_blacklist'
+    est dans INSTALLED_APPS ; sinon la route répond quand même avec succès.
+    """
 
-  permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated]
 
-  def post(self, request):
-    # Si simplejwt.token_blacklist est activé, on peut blacklister le refresh token ici.
-    return Response(
-        {"message": "Déconnexion réussie."}, status=status.HTTP_200_OK
-    )
+    def post(self, request):
+        blacklist_refresh(request.data.get("refresh"), request.user)
+        return Response(
+            {"message": "Déconnexion réussie."}, status=status.HTTP_200_OK
+        )
 
 
 class UserProfileView(generics.RetrieveUpdateAPIView):
-  """Affichage et modification du profil utilisateur (Settings)."""
+    """Affichage et modification du profil utilisateur (Settings)."""
 
-  serializer_class = UserSerializer
-  permission_classes = [permissions.IsAuthenticated]
-  parser_classes = [JSONParser, MultiPartParser, FormParser]
+    serializer_class = UserSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
 
-  def get_object(self):
-    return self.request.user
+    def get_object(self):
+        return self.request.user
 
 
 class ChangePasswordView(generics.GenericAPIView):
-  """Changement de mot de passe : renouvelle les tokens JWT."""
+    """Changement de mot de passe : révoque les autres sessions et renvoie une nouvelle paire de tokens."""
 
-  serializer_class = ChangePasswordSerializer
-  permission_classes = [permissions.IsAuthenticated]
-  throttle_scope = "password"
+    serializer_class = ChangePasswordSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "password"
 
-  def post(self, request):
-    serializer = self.get_serializer(data=request.data)
-    serializer.is_valid(raise_exception=True)
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
 
-    user = request.user
-    user.set_password(serializer.validated_data["new_password"])
-    user.save(update_fields=["password"])
+        user = request.user
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
 
-    tokens = get_tokens_for_user(user)
-    return Response(
-        {"message": "Mot de passe modifié.", **tokens},
-        status=status.HTTP_200_OK,
-    )
-    
+        # Toutes les anciennes sessions (refresh tokens) sont révoquées.
+        revoke_all_refresh_tokens(user)
+
+        return Response(
+            {"message": "Mot de passe modifié.", **issue_tokens(user)},
+            status=status.HTTP_200_OK,
+        )
+
+
 class RequestPasswordResetView(generics.GenericAPIView):
     """Étape 1 : envoie un code OTP par email via Resend."""
 
     serializer_class = RequestPasswordResetSerializer
     permission_classes = [permissions.AllowAny]
+    authentication_classes = []
     throttle_scope = "password_reset"
 
     def post(self, request):
@@ -171,13 +193,14 @@ class RequestPasswordResetView(generics.GenericAPIView):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
 
-        user = User.objects.filter(email__iexact=email).first()
+        generic_response = Response(
+            {"message": "Si un compte existe avec cet email, un code a été envoyé."},
+            status=status.HTTP_200_OK,
+        )
 
+        user = User.objects.filter(email__iexact=email).first()
         if user is None:
-            return Response(
-                {"message": "Si un compte existe avec cet email, un code a été envoyé."},
-                status=status.HTTP_200_OK,
-            )
+            return generic_response
 
         PasswordResetOTP.objects.filter(user=user, is_used=False).update(is_used=True)
 
@@ -204,17 +227,14 @@ class RequestPasswordResetView(generics.GenericAPIView):
                     </div>
                 """,
             })
-        except Exception as e:
-            print(f"Erreur Resend: {e}")
+        except Exception:
+            logger.exception("Échec de l'envoi de l'email de réinitialisation (Resend)")
             return Response(
                 {"error": "Impossible d'envoyer l'email. Réessayez plus tard."},
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
-        return Response(
-            {"message": "Si un compte existe avec cet email, un code a été envoyé."},
-            status=status.HTTP_200_OK,
-        )
+        return generic_response
 
 
 class VerifyOTPView(generics.GenericAPIView):
@@ -222,6 +242,7 @@ class VerifyOTPView(generics.GenericAPIView):
 
     serializer_class = VerifyOTPSerializer
     permission_classes = [permissions.AllowAny]
+    authentication_classes = []
     throttle_scope = "password_reset"
 
     def post(self, request):
@@ -257,10 +278,11 @@ class VerifyOTPView(generics.GenericAPIView):
 
 
 class ResetPasswordView(generics.GenericAPIView):
-    """Étape 3 : change le mot de passe avec le code OTP."""
+    """Étape 3 : change le mot de passe avec le code OTP et révoque toutes les sessions."""
 
     serializer_class = ResetPasswordSerializer
     permission_classes = [permissions.AllowAny]
+    authentication_classes = []
     throttle_scope = "password_reset"
 
     def post(self, request):
@@ -296,6 +318,9 @@ class ResetPasswordView(generics.GenericAPIView):
 
         otp.is_used = True
         otp.save(update_fields=["is_used"])
+
+        # Mot de passe oublié = compte potentiellement compromis : on ferme toutes les sessions.
+        revoke_all_refresh_tokens(user)
 
         return Response(
             {"message": "Mot de passe réinitialisé avec succès."},

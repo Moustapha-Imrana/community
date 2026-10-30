@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/authService';
+import { ApiResponse } from '../../lib/apiClient';
 import { GoogleAuthButton } from '../common/GoogleAuthButton';
 import {
   Mail,
@@ -14,6 +15,22 @@ import {
   RefreshCw,
   Check,
 } from 'lucide-react';
+
+/**
+ * Extrait le message d'erreur le plus parlant d'une réponse de l'API :
+ * {error: "..."}, ou la première erreur de champ ({new_password: ["..."]}), sinon `message`.
+ */
+const getErrorMessage = (res: ApiResponse<any>, fallback: string): string => {
+  const data = res.data as any;
+  if (typeof data?.error === 'string') return data.error;
+  if (data && typeof data === 'object') {
+    for (const value of Object.values(data)) {
+      const first = Array.isArray(value) ? value[0] : value;
+      if (typeof first === 'string' && first) return first;
+    }
+  }
+  return res.message && res.message !== 'Requête invalide' ? res.message : fallback;
+};
 
 export const LoginView: React.FC = () => {
   const { setActiveTab, showToast, loginWithTokens } = useApp();
@@ -30,6 +47,15 @@ export const LoginView: React.FC = () => {
 
   // Social loading
   const [socialLoading, setSocialLoading] = useState<'google' | 'github' | null>(null);
+
+  // Charte : exigée pour créer un compte via Google ou GitHub. Mémorisée en sessionStorage
+  // (elle survit à la redirection GitHub) ; authService la lit comme valeur par défaut.
+  const [agreeTerms, setAgreeTerms] = useState(
+    () => sessionStorage.getItem('agree_terms') === '1'
+  );
+  useEffect(() => {
+    sessionStorage.setItem('agree_terms', agreeTerms ? '1' : '0');
+  }, [agreeTerms]);
 
   // Forgot Password States
   const [resetStep, setResetStep] = useState<1 | 2 | 3>(1);
@@ -100,13 +126,7 @@ export const LoginView: React.FC = () => {
         loginWithTokens(res.data.access, res.data.refresh, res.data.user);
         showToast(res.message || 'Connexion réussie !', 'success');
       } else {
-        const errorData = res.data as any;
-        const message =
-          errorData?.error ||
-          errorData?.non_field_errors?.[0] ||
-          res.message ||
-          'Identifiants incorrects.';
-        showToast(message, 'error');
+        showToast(getErrorMessage(res, 'Identifiants incorrects.'), 'error');
       }
     } catch (error) {
       console.error(error);
@@ -166,7 +186,7 @@ export const LoginView: React.FC = () => {
         setResetStep(3);
         showToast('Code vérifié avec succès !', 'success');
       } else {
-        showToast((res.data as any)?.error || res.message || 'Code invalide ou expiré.', 'error');
+        showToast(getErrorMessage(res, 'Code invalide ou expiré.'), 'error');
       }
     } catch {
       showToast('Impossible de contacter le serveur.', 'error');
@@ -177,8 +197,8 @@ export const LoginView: React.FC = () => {
 
   const handleStep3PasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
-      showToast('Le mot de passe doit comporter au moins 6 caractères.', 'error');
+    if (newPassword.length < 8) {
+      showToast('Le mot de passe doit comporter au moins 8 caractères.', 'error');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -198,7 +218,7 @@ export const LoginView: React.FC = () => {
         setResetSuccess(true);
         showToast(res.message || 'Mot de passe réinitialisé avec succès !', 'success');
       } else {
-        showToast((res.data as any)?.error || res.message || 'Erreur lors de la réinitialisation.', 'error');
+        showToast(getErrorMessage(res, 'Erreur lors de la réinitialisation.'), 'error');
       }
     } catch {
       showToast('Impossible de contacter le serveur.', 'error');
@@ -379,6 +399,19 @@ export const LoginView: React.FC = () => {
                   </span>
                   <span className="h-px flex-1 bg-slate-200" />
                 </div>
+
+                <label className="flex items-start gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={agreeTerms}
+                    onChange={(e) => setAgreeTerms(e.target.checked)}
+                    className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+                  />
+                  <span className="text-slate-500 font-medium text-[11px] leading-snug">
+                    J’accepte la charte éthique de la communauté (nécessaire pour créer un compte
+                    avec Google ou GitHub).
+                  </span>
+                </label>
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <GoogleAuthButton />
@@ -579,7 +612,7 @@ export const LoginView: React.FC = () => {
                           Nouveau Mot de Passe
                         </h2>
                         <p className="text-xs text-slate-500">
-                          Définissez votre nouveau mot de passe (min. 6 caractères).
+                          Définissez votre nouveau mot de passe (min. 8 caractères).
                         </p>
                       </div>
 
@@ -594,7 +627,7 @@ export const LoginView: React.FC = () => {
                             required
                             value={newPassword}
                             onChange={(e) => setNewPassword(e.target.value)}
-                            placeholder="Au moins 6 caractères"
+                            placeholder="Au moins 8 caractères"
                             className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium text-xs"
                           />
                           <button
@@ -650,7 +683,7 @@ export const LoginView: React.FC = () => {
 
                       <button
                         type="submit"
-                        disabled={loading || newPassword.length < 6 || newPassword !== confirmPassword}
+                        disabled={loading || newPassword.length < 8 || newPassword !== confirmPassword}
                         className="w-full py-3 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white shadow-xs transition flex items-center justify-center gap-2 mt-2"
                       >
                         {loading ? (
