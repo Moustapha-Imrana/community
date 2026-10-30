@@ -24,6 +24,7 @@ import {
   type LucideIcon
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { BrandLogo } from '../common/BrandLogo';
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -315,23 +316,6 @@ NavGroup.displayName = 'NavGroup';
 /* Blocs d'interface                                                   */
 /* ------------------------------------------------------------------ */
 
-const BrandMark = memo(function BrandMark() {
-  return (
-    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 shadow-sm transition-shadow group-hover:shadow-md">
-      <svg className="h-6 w-6 text-white" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-        <polygon points="50,15 85,32 85,68 50,85 15,68 15,32" stroke="white" strokeWidth="6" strokeLinejoin="round" />
-        <circle cx="50" cy="50" r="10" fill="white" />
-        <circle cx="50" cy="15" r="5" fill="white" />
-        <circle cx="85" cy="68" r="5" fill="white" />
-        <circle cx="15" cy="68" r="5" fill="white" />
-        <line x1="50" y1="50" x2="50" y2="15" stroke="white" strokeWidth="4" />
-        <line x1="50" y1="50" x2="85" y2="68" stroke="white" strokeWidth="4" />
-        <line x1="50" y1="50" x2="15" y2="68" stroke="white" strokeWidth="4" />
-      </svg>
-    </div>
-  );
-});
-
 interface VisitorActionsProps {
   activeTab: string;
   onSelect: (id: string) => void;
@@ -451,20 +435,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
             title={isAuthenticated ? 'Aller au tableau de bord' : 'Aller à l’accueil'}
             aria-label="La Cellule Niger"
           >
-            <BrandMark />
-            {!rail && (
-              <span className="min-w-0">
-                <span className="flex items-center gap-1.5">
-                  <span className="whitespace-nowrap text-sm font-black tracking-tight text-slate-900 transition-colors group-hover:text-blue-600">
-                    LA CELLULE
-                  </span>
-                  <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-200">
-                    Niger
-                  </span>
-                </span>
-                <span className="mt-0.5 block truncate text-[11px] text-slate-500">Communauté des informaticiens</span>
-              </span>
-            )}
+            <BrandLogo markOnly={rail} />
           </button>
 
           <button

@@ -1,10 +1,67 @@
 @import "tailwindcss";
 
+@theme {
+  --color-blue-50: #fff3ec;
+  --color-blue-100: #fce3d7;
+  --color-blue-200: #f9c6ae;
+  --color-blue-300: #f4a079;
+  --color-blue-400: #ed7741;
+  --color-blue-500: #e96725;
+  --color-blue-600: #e05206;
+  --color-blue-700: #bc4308;
+  --color-blue-800: #953609;
+  --color-blue-900: #702b0c;
+  --color-blue-950: #4c1d0b;
+
+  --color-orange-500: #e05206;
+  --color-amber-50: #fff3ec;
+  --color-amber-200: #f9c6ae;
+  --color-amber-500: #e05206;
+  --color-amber-700: #bc4308;
+  --color-amber-800: #953609;
+
+  --color-green-600: #0db02b;
+  --color-emerald-50: #eaf7ed;
+  --color-emerald-100: #d5efd9;
+  --color-emerald-200: #b2e2bc;
+  --color-emerald-500: #22ba3c;
+  --color-emerald-600: #0db02b;
+  --color-emerald-700: #0a7a1f;
+  --color-emerald-800: #08601a;
+  --color-emerald-900: #064b15;
+
+  --color-indigo-50: #eaf7ed;
+  --color-indigo-400: #4fc25f;
+  --color-sky-50: #eaf7ed;
+  --color-sky-100: #d5efd9;
+  --color-sky-200: #b2e2bc;
+  --color-sky-600: #0db02b;
+  --color-sky-700: #0a7a1f;
+  --color-sky-800: #08601a;
+  --color-teal-400: #4fc25f;
+  --color-teal-500: #22ba3c;
+  --color-violet-50: #eaf7ed;
+  --color-violet-200: #b2e2bc;
+  --color-violet-700: #0a7a1f;
+
+  --color-slate-50: #f1f4f2;
+  --color-slate-100: #e7ece8;
+  --color-slate-200: #d4ddd7;
+  --color-slate-300: #b8c2bc;
+  --color-slate-400: #95a39a;
+  --color-slate-500: #728078;
+  --color-slate-600: #3f4a44;
+  --color-slate-700: #303d35;
+  --color-slate-800: #1f2d25;
+  --color-slate-900: #0f1f17;
+  --color-slate-950: #09140f;
+}
+
 @layer base {
   :root {
-    --brand-blue: #2563eb;
-    --brand-blue-hover: #1d4ed8;
-    --brand-black: #0f172a;
+    --brand-orange: #e05206;
+    --brand-orange-hover: #bc4308;
+    --brand-night: #0f1f17;
   }
 
   body {
@@ -15,7 +72,7 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     background-color: #ffffff;
-    color: #0f172a;
+    color: var(--brand-night);
   }
 
   #root {
@@ -116,10 +173,10 @@
 
 @keyframes pulseGlow {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4);
+    box-shadow: 0 0 0 0 rgba(224, 82, 6, 0.4);
   }
   50% {
-    box-shadow: 0 0 0 8px rgba(37, 99, 235, 0);
+    box-shadow: 0 0 0 8px rgba(224, 82, 6, 0);
   }
 }
 

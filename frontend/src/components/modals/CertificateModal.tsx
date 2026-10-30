@@ -1,5 +1,6 @@
 import React from 'react';
 import { useApp } from '../../context/AppContext';
+import { BrandLogo } from '../common/BrandLogo';
 import { Award, Download, Printer, CheckCircle, ShieldCheck, X } from 'lucide-react';
 
 export const CertificateModal: React.FC = () => {
@@ -42,8 +43,8 @@ export const CertificateModal: React.FC = () => {
             <div className="text-[11px] uppercase font-bold tracking-widest text-slate-500">
               RÉPUBLIQUE DU NIGER
             </div>
-            <div className="text-sm font-extrabold text-emerald-800 tracking-tight">
-              LA CELLULE — COMMUNAUTÉ DES INFORMATICIENS DU NIGER
+            <div className="flex justify-center">
+              <BrandLogo />
             </div>
             <div className="text-[10px] text-amber-700 font-semibold italic">
               « Apprendre. Partager. Innover. »

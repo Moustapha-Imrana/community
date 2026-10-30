@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { BrandLogo } from '../common/BrandLogo';
 import {
   ArrowRight,
   CheckCircle,
@@ -224,23 +225,6 @@ function useActiveSection(ids: readonly string[]) {
 /* Petits composants                                                   */
 /* ------------------------------------------------------------------ */
 
-const BrandMark = memo(function BrandMark() {
-  return (
-    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 shadow-sm shadow-blue-600/30">
-      <svg className="h-6 w-6" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-        <polygon points="50,15 85,32 85,68 50,85 15,68 15,32" stroke="white" strokeWidth="6" strokeLinejoin="round" />
-        <circle cx="50" cy="50" r="10" fill="white" />
-        <circle cx="50" cy="15" r="5" fill="white" />
-        <circle cx="85" cy="68" r="5" fill="white" />
-        <circle cx="15" cy="68" r="5" fill="white" />
-        <line x1="50" y1="50" x2="50" y2="15" stroke="white" strokeWidth="4" />
-        <line x1="50" y1="50" x2="85" y2="68" stroke="white" strokeWidth="4" />
-        <line x1="50" y1="50" x2="15" y2="68" stroke="white" strokeWidth="4" />
-      </svg>
-    </span>
-  );
-});
-
 /** Clin d'œil discret aux couleurs du drapeau nigérien : orange, blanc, vert. */
 const FlagStripe = memo(function FlagStripe() {
   return (
@@ -248,20 +232,6 @@ const FlagStripe = memo(function FlagStripe() {
       <span className="flex-1 bg-orange-500" />
       <span className="flex-1 bg-white" />
       <span className="flex-1 bg-green-600" />
-    </span>
-  );
-});
-
-const Wordmark = memo(function Wordmark({ showTagline }: { showTagline: boolean }) {
-  return (
-    <span className="min-w-0 text-left">
-      <span className="flex items-center gap-2">
-        <span className="text-base font-black tracking-tight text-slate-900 sm:text-lg">LA CELLULE</span>
-        <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-200">
-          Niger
-        </span>
-      </span>
-      {showTagline && <span className="hidden text-[11px] font-medium text-slate-500 xl:block">{ORG_NAME}</span>}
     </span>
   );
 });
@@ -387,7 +357,7 @@ export const LandingView: React.FC = () => {
         <div
           className="absolute inset-0 opacity-60"
           style={{
-            backgroundImage: 'radial-gradient(#bfdbfe 1px, transparent 1px)',
+            backgroundImage: 'radial-gradient(#f9c6ae 1px, transparent 1px)',
             backgroundSize: '24px 24px',
             maskImage: 'linear-gradient(to bottom, black 10%, transparent 75%)',
             WebkitMaskImage: 'linear-gradient(to bottom, black 10%, transparent 75%)'
@@ -412,8 +382,7 @@ export const LandingView: React.FC = () => {
             className={`flex items-center gap-3 rounded-xl ${focusRing}`}
             aria-label="La Cellule Niger, retour en haut de page"
           >
-            <BrandMark />
-            <Wordmark showTagline />
+            <BrandLogo descriptorClassName="hidden xl:block" />
           </button>
 
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Sections de la page">
@@ -865,8 +834,7 @@ export const LandingView: React.FC = () => {
         <div className={`${containerClass} flex flex-col gap-8 py-10 md:flex-row md:items-start md:justify-between`}>
           <div className="max-w-xs space-y-3">
             <div className="flex items-center gap-3">
-              <BrandMark />
-              <Wordmark showTagline={false} />
+              <BrandLogo showDescriptor={false} />
             </div>
             <p className="text-sm leading-relaxed text-slate-500">{ORG_NAME}. « Le numérique nous unit. »</p>
           </div>
@@ -894,7 +862,7 @@ export const LandingView: React.FC = () => {
         <div className="border-t border-slate-200">
           <div className={`${containerClass} flex items-center justify-between gap-4 py-4 text-xs text-slate-500`}>
             <span>© {new Date().getFullYear()} La Cellule. Tous droits réservés.</span>
-            <FlagStripe />
+            <BrandLogo showDescriptor={false} />
           </div>
         </div>
       </footer>
