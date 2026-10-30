@@ -54,6 +54,13 @@ export const memberService = {
   },
 
   /**
+   * Supprime le compte de l'utilisateur connecté
+   */
+  async deleteAccount(): Promise<ApiResponse<null>> {
+    return apiClient.delete<null>('/auth/profile/');
+  },
+
+  /**
    * Change le mot de passe (renvoie de nouveaux tokens JWT)
    */
   async changePassword(

@@ -145,8 +145,8 @@ class LogoutView(APIView):
         )
 
 
-class UserProfileView(generics.RetrieveUpdateAPIView):
-    """Affichage et modification du profil utilisateur (Settings)."""
+class UserProfileView(generics.RetrieveUpdateDestroyAPIView):
+    """Affichage, modification et suppression du compte utilisateur connecté."""
 
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]

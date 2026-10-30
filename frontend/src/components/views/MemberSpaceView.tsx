@@ -202,13 +202,14 @@ export const MemberSpaceView: React.FC = () => {
     }
     setDeleteLoading(true);
     try {
-      // Branche ici un endpoint DELETE /auth/profile/ ou /auth/delete-account/ quand prêt
-      // await memberService.deleteAccount();
-      showToast('Demande de suppression enregistrée. Contactez le bureau si besoin.', 'info');
-      setShowDeleteModal(false);
-      setDeleteConfirmText('');
-      // Optionnel : déconnecter
-      // await logout();
+      const res = await memberService.deleteAccount();
+      if (res.code !== 204) {
+        showToast(res.message || 'Erreur lors de la suppression du compte.', 'error');
+        return;
+      }
+
+      await logout(false);
+      showToast('Votre compte a été supprimé.', 'success');
     } catch {
       showToast('Impossible de contacter le serveur.', 'error');
     } finally {

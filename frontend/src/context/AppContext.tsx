@@ -60,7 +60,7 @@ interface AppContextType {
     user: User,
     redirectToHome?: boolean
   ) => void;
-  logout: () => Promise<void>;
+  logout: (revokeToken?: boolean) => Promise<void>;
   refreshProfile: () => Promise<void>;
 
   // Navigation
@@ -233,8 +233,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (redirectToHome) setActiveTab('home');
   };
 
-  const logout = async () => {
-    const logoutRequest = accessToken ? authService.logout() : null;
+  const logout = async (revokeToken = true) => {
+    const logoutRequest = revokeToken && accessToken ? authService.logout() : null;
     clearSession();
     setActiveTab('landing');
     showToast('Déconnexion réussie', 'success');
