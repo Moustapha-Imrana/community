@@ -63,8 +63,9 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
 
-    'accounts.apps.AccountsConfig',
-    'event.apps.EventConfig',
+    'users.apps.UsersConfig',
+    'events.apps.EventConfig',
+    'projects.apps.ProjectConfig',
     'api',
 
     'rest_framework',
@@ -123,6 +124,7 @@ REST_FRAMEWORK = {
         'google': '10/min',
         'github': '10/min',
         'password_reset': '5/hour',
+        'talent_contact': '5/hour',
     },
     'DEFAULT_RENDERER_CLASSES': [
         'api.renderers.StandardJSONRenderer',

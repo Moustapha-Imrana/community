@@ -1,0 +1,141 @@
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from django.test import override_settings
+from rest_framework import status
+from rest_framework.test import APITestCase
+from unittest.mock import patch
+
+
+class UserProfileDeleteTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="member",
+            email="member@example.com",
+        )
+        self.url = reverse("api_profile")
+
+    def test_authenticated_user_can_delete_own_account(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.delete(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(get_user_model().objects.filter(pk=self.user.pk).exists())
+
+    def test_anonymous_user_cannot_delete_account(self):
+        response = self.client.delete(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertTrue(get_user_model().objects.filter(pk=self.user.pk).exists())
+
+    def test_authenticated_user_can_update_profile_fields_used_by_frontend(self):
+        self.client.force_authenticate(user=self.user)
+        payload = {
+            "first_name": "Aminata",
+            "last_name": "Issa",
+            "email": "aminata@example.com",
+            "title": "Développeuse",
+            "city": "Niamey",
+            "phone": "+22712345678",
+            "bio": "Profil mis à jour",
+            "github_url": "https://github.com/aminata",
+            "linkedin_url": "https://linkedin.com/in/aminata",
+            "website": "https://example.com",
+            "skills": "Python, Django",
+            "is_mentor": True,
+        }
+
+        response = self.client.patch(self.url, payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        for field in payload:
+            with self.subTest(field=field):
+                self.assertEqual(getattr(self.user, field), payload[field])
+
+
+class TalentDirectoryTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="member",
+            email="member@example.com",
+            first_name="Aminata",
+            last_name="Issa",
+            phone="+22700000000",
+            city="Niamey",
+            bio="Développeuse",
+            skills="Python, Django",
+        )
+        self.url = reverse("api_talent_directory")
+
+    def test_authenticated_user_can_list_public_profiles_without_private_fields(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        profiles = response.data
+        self.assertEqual(len(profiles), 1)
+        self.assertEqual(profiles[0]["id"], str(self.user.id))
+        self.assertEqual(profiles[0]["first_name"], "Aminata")
+        self.assertEqual(profiles[0]["skills"], "Python, Django")
+        self.assertNotIn("email", profiles[0])
+        self.assertNotIn("phone", profiles[0])
+
+    def test_anonymous_user_cannot_list_profiles(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+
+@override_settings(RESEND_API_KEY="test-key")
+class TalentContactTests(APITestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.sender = user_model.objects.create_user(
+            username="sender",
+            email="sender@example.com",
+            first_name="Aminata",
+            last_name="Issa",
+        )
+        self.recipient = user_model.objects.create_user(
+            username="recipient",
+            email="recipient@example.com",
+            first_name="Moussa",
+            last_name="Ali",
+        )
+        self.url = reverse("api_talent_contact", args=[self.recipient.id])
+        self.payload = {"subject": "Proposition", "message": "Bonjour, échangeons."}
+
+    @patch("users.views.resend.Emails.send")
+    def test_authenticated_user_can_contact_member_without_exposing_email(self, send_email):
+        self.client.force_authenticate(user=self.sender)
+
+        response = self.client.post(self.url, self.payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        email = send_email.call_args.args[0]
+        self.assertEqual(email["to"], [self.recipient.email])
+        self.assertEqual(email["reply_to"], self.sender.email)
+        self.assertNotIn(self.recipient.email, response.content.decode())
+
+    def test_anonymous_user_cannot_send_message(self):
+        response = self.client.post(self.url, self.payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_sender_cannot_contact_themselves(self):
+        self.client.force_authenticate(user=self.sender)
+        url = reverse("api_talent_contact", args=[self.sender.id])
+
+        response = self.client.post(url, self.payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_subject_cannot_inject_email_headers(self):
+        self.client.force_authenticate(user=self.sender)
+        payload = {**self.payload, "subject": "Hello\r\nBcc: other@example.com"}
+
+        response = self.client.post(self.url, payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

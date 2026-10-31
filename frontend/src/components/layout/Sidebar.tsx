@@ -422,7 +422,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
           rail ? 'lg:w-[4.5rem]' : 'lg:w-64'
         } ${isOpen ? 'visible translate-x-0 shadow-2xl lg:shadow-none' : 'invisible -translate-x-full'}`}
       >
-        {/* En-tête : logo */}
         <div
           className={`flex h-16 shrink-0 items-center gap-2 border-b border-slate-100 ${
             rail ? 'justify-center px-2' : 'justify-between px-4'
@@ -433,7 +432,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
             onClick={() => navigateTo(isAuthenticated ? 'home' : 'landing')}
             className={`group flex min-w-0 items-center gap-2.5 rounded-xl text-left ${focusRing}`}
             title={isAuthenticated ? 'Aller au tableau de bord' : 'Aller à l’accueil'}
-            aria-label="La Cellule Niger"
+            aria-label="Aller au tableau de bord"
           >
             <BrandLogo markOnly={rail} />
           </button>

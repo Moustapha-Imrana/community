@@ -1,35 +1,93 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { UserProfile } from '../../types';
+import { authService, TalentDirectoryUser } from '../../services/authService';
 import {
   Users,
   Search,
   MapPin,
   Mail,
+  Send,
   Github,
   Linkedin,
-  Filter,
-  CheckCircle,
-  Send,
-  ShieldCheck
+  ExternalLink,
+  ShieldCheck,
+  X
 } from 'lucide-react';
 
+interface TalentProfile {
+  id: string;
+  firstName: string;
+  lastName: string;
+  title: string;
+  city: string;
+  bio: string;
+  skills: string[];
+  githubUrl: string;
+  linkedinUrl: string;
+  website: string;
+  avatarUrl: string | null;
+  isMentor: boolean;
+}
+
+const toTalentProfile = (user: TalentDirectoryUser): TalentProfile => ({
+  id: user.id,
+  firstName: user.first_name,
+  lastName: user.last_name,
+  title: user.title,
+  city: user.city,
+  bio: user.bio,
+  skills: user.skills.split(',').map((skill) => skill.trim()).filter(Boolean),
+  githubUrl: user.github_url,
+  linkedinUrl: user.linkedin_url,
+  website: user.website,
+  avatarUrl: user.avatar,
+  isMentor: user.is_mentor,
+});
+
 export const TalentsView: React.FC = () => {
-  const { users, showToast } = useApp();
+  const { user, showToast } = useApp();
+  const [talents, setTalents] = useState<TalentProfile[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCity, setSelectedCity] = useState<string>('all');
   const [selectedSkill, setSelectedSkill] = useState<string>('all');
-  const [contactModalUser, setContactModalUser] = useState<UserProfile | null>(null);
-
-  // Contact form state
-  const [senderName, setSenderName] = useState('');
-  const [senderEmail, setSenderEmail] = useState('');
+  const [profileModalUser, setProfileModalUser] = useState<TalentProfile | null>(null);
+  const [contactModalUser, setContactModalUser] = useState<TalentProfile | null>(null);
   const [contactSubject, setContactSubject] = useState('');
   const [contactMessage, setContactMessage] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [contactError, setContactError] = useState<string | null>(null);
 
-  // Strict Opt-in filter: Only display users who accepted talent directory opt-in
-  const visibleTalents = users.filter(u => {
-    if (!u.isInTalentDirectory) return false;
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadTalents = async () => {
+      try {
+        const response = await authService.getTalentDirectory();
+        if (cancelled) return;
+        if (response.code !== 200 || !response.data) {
+          setLoadError(response.message || 'Impossible de charger les profils.');
+          return;
+        }
+        setTalents(response.data.map(toTalentProfile));
+      } catch (error) {
+        console.error('Erreur lors du chargement de l’annuaire des talents :', error);
+        if (!cancelled) {
+          setLoadError('Impossible de charger les profils. Vérifiez votre connexion puis réessayez.');
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    void loadTalents();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const visibleTalents = talents.filter(u => {
     if (selectedCity !== 'all' && u.city !== selectedCity) return false;
     if (selectedSkill !== 'all' && !u.skills.some(s => s.toLowerCase() === selectedSkill.toLowerCase())) return false;
     if (searchQuery.trim()) {
@@ -37,21 +95,49 @@ export const TalentsView: React.FC = () => {
       const matchName = `${u.firstName} ${u.lastName}`.toLowerCase().includes(q);
       const matchTitle = u.title.toLowerCase().includes(q);
       const matchSkill = u.skills.some(s => s.toLowerCase().includes(q));
-      if (!matchName && !matchTitle && !matchSkill) return false;
+      const matchRole = (u.isMentor ? 'mentor' : 'membre').includes(q);
+      if (!matchName && !matchTitle && !matchSkill && !matchRole) return false;
     }
     return true;
   });
 
-  const popularSkills = ['Python', 'React', 'Linux', 'Flutter', 'PostgreSQL', 'Tailwind CSS'];
-  const cities = ['Niamey', 'Zinder', 'Maradi', 'Tahoua'];
+  const cities = [...new Set(talents.map((talent) => talent.city).filter(Boolean))].sort();
+  const availableSkills = [...new Set(talents.flatMap((talent) => talent.skills))].sort();
 
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!contactModalUser) return;
-    showToast(`Votre message a été transmis en toute confidentialité à ${contactModalUser.firstName} ${contactModalUser.lastName} !`);
+  const handleContactSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!contactModalUser || isSending) return;
+
+    setIsSending(true);
+    setContactError(null);
+    try {
+      const response = await authService.contactTalent(contactModalUser.id, {
+        subject: contactSubject,
+        message: contactMessage,
+      });
+      if (response.code !== 200) {
+        setContactError(response.message || 'Impossible d’envoyer le message.');
+        return;
+      }
+
+      showToast('Votre message a été envoyé.', 'success');
+      setContactModalUser(null);
+      setContactSubject('');
+      setContactMessage('');
+    } catch (error) {
+      console.error('Erreur lors de l’envoi du message à un membre :', error);
+      setContactError('Impossible d’envoyer le message. Vérifiez votre connexion puis réessayez.');
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const closeContactModal = () => {
+    if (isSending) return;
     setContactModalUser(null);
     setContactSubject('');
     setContactMessage('');
+    setContactError(null);
   };
 
   return (
@@ -64,13 +150,13 @@ export const TalentsView: React.FC = () => {
             Annuaire des Talents de La Cellule
           </h1>
           <p className="text-sm text-slate-600">
-            Découvrez les compétences des développeurs, ingénieurs, designers et techniciens qui choisissent de les partager avec la communauté.
+            Découvrez les profils actifs des développeurs, ingénieurs, designers et techniciens de la communauté.
           </p>
         </div>
 
         <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
-          <span>Protection des données : Les adresses e-mails personnelles ne sont jamais exposées en clair.</span>
+          <span>Les profils publics sont affichés sans e-mail ni téléphone. Un message peut être envoyé via le serveur.</span>
         </div>
       </div>
 
@@ -114,7 +200,7 @@ export const TalentsView: React.FC = () => {
               className="w-full px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
             >
               <option value="all">Toutes les compétences</option>
-              {popularSkills.map(s => (
+              {availableSkills.map(s => (
                 <option key={s} value={s}>
                   {s}
                 </option>
@@ -129,7 +215,7 @@ export const TalentsView: React.FC = () => {
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
             Filtres rapides :
           </span>
-          {popularSkills.map(skill => (
+          {availableSkills.map(skill => (
             <button
               key={skill}
               onClick={() => setSelectedSkill(selectedSkill === skill ? 'all' : skill)}
@@ -154,212 +240,354 @@ export const TalentsView: React.FC = () => {
       </div>
 
       {/* Talents Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {visibleTalents.map(talent => (
-          <div
-            key={talent.id}
-            className="flex flex-col justify-between p-6 rounded-3xl bg-white border border-slate-200 hover:border-blue-300 shadow-xs transition space-y-4"
-          >
-            <div className="space-y-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-sm shadow-xs">
-                    {talent.firstName[0]}{talent.lastName[0]}
+      {isLoading ? (
+        <div className="py-16 text-center text-sm text-slate-500" role="status">
+          Chargement des profils...
+        </div>
+      ) : loadError ? (
+        <div className="py-16 text-center text-sm text-red-700" role="alert">
+          {loadError}
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {visibleTalents.map(talent => (
+              <div
+                key={talent.id}
+                className="flex flex-col justify-between p-6 rounded-3xl bg-white border border-slate-200 hover:border-blue-300 shadow-xs transition space-y-4"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setProfileModalUser(talent)}
+                        className="w-12 h-12 shrink-0 overflow-hidden rounded-2xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-sm shadow-xs transition hover:ring-2 hover:ring-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        aria-label={`Voir le profil de ${[talent.firstName, talent.lastName].filter(Boolean).join(' ') || 'ce membre'}`}
+                        aria-haspopup="dialog"
+                        title="Voir le profil"
+                      >
+                        {talent.avatarUrl ? (
+                          <img src={talent.avatarUrl} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          `${talent.firstName[0] || ''}${talent.lastName[0] || ''}` || 'M'
+                        )}
+                      </button>
+                      <div>
+                        <h3 className="font-bold text-sm text-slate-900">
+                          {[talent.firstName, talent.lastName].filter(Boolean).join(' ') || 'Membre de La Cellule'}
+                        </h3>
+                        <p className="text-xs text-blue-700 font-medium">
+                          {talent.title || 'Profil numérique'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
+                      {talent.isMentor ? 'Mentor' : 'Membre'}
+                    </span>
                   </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-slate-900">
-                      {talent.firstName} {talent.lastName}
-                    </h3>
-                    <p className="text-xs text-blue-700 font-medium">
-                      {talent.title}
+
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                    <span>{talent.city ? `${talent.city}, Niger` : 'Niger'}</span>
+                  </div>
+
+                  {talent.bio && (
+                    <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
+                      {talent.bio}
                     </p>
+                  )}
+
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {talent.skills.map((skill, idx) => (
+                      <span
+                        key={idx}
+                        className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200"
+                      >
+                        {skill}
+                      </span>
+                    ))}
                   </div>
                 </div>
-                <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                  {talent.role}
-                </span>
-              </div>
 
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                <span>{talent.city}, Niger</span>
+                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 text-slate-400">
+                    {talent.githubUrl && (
+                      <a
+                        href={talent.githubUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-slate-900 transition"
+                        title={`GitHub de ${talent.firstName}`}
+                      >
+                        <Github className="w-4 h-4" />
+                      </a>
+                    )}
+                    {talent.linkedinUrl && (
+                      <a
+                        href={talent.linkedinUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-blue-600 transition"
+                        title={`LinkedIn de ${talent.firstName}`}
+                      >
+                        <Linkedin className="w-4 h-4" />
+                      </a>
+                    )}
+                    {talent.website && (
+                      <a
+                        href={talent.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="hover:text-blue-600 transition"
+                        title={`Site web de ${talent.firstName}`}
+                      >
+                        <ExternalLink className="w-4 h-4" />
+                      </a>
+                    )}
+                  </div>
+                  {user?.id !== talent.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setContactModalUser(talent);
+                        setContactError(null);
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-blue-700"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      Contacter {talent.firstName || 'ce membre'}
+                    </button>
+                  )}
+                </div>
               </div>
+            ))}
+          </div>
 
-              <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                {talent.bio}
+          {visibleTalents.length === 0 && (
+            <div className="text-center py-16 bg-white rounded-3xl border border-slate-200 p-8 space-y-3">
+              <Users className="w-10 h-10 text-slate-300 mx-auto" />
+              <h3 className="font-bold text-base text-slate-900">
+                Aucun profil ne correspond aux critères sélectionnés
+              </h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Essayez de réinitialiser la recherche ou sélectionnez « Toutes les compétences ».
               </p>
-
-              {/* Skills badges */}
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {talent.skills.map((skill, idx) => (
-                  <span
-                    key={idx}
-                    className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200"
-                  >
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Footer with social and safe contact */}
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-3 text-slate-400">
-                {talent.githubUrl && (
-                  <a
-                    href={talent.githubUrl.startsWith('http') ? talent.githubUrl : `https://github.com/${talent.githubUrl}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-slate-900 transition"
-                    title={`GitHub de ${talent.firstName}`}
-                  >
-                    <Github className="w-4 h-4" />
-                  </a>
-                )}
-                {talent.linkedinUrl && (
-                  <a
-                    href={talent.linkedinUrl.startsWith('http') ? talent.linkedinUrl : `https://linkedin.com/in/${talent.linkedinUrl}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-blue-600 transition"
-                    title={`LinkedIn de ${talent.firstName}`}
-                  >
-                    <Linkedin className="w-4 h-4" />
-                  </a>
-                )}
-              </div>
-
               <button
-                onClick={() => setContactModalUser(talent)}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center gap-1.5 transition"
+                onClick={() => {
+                  setSelectedCity('all');
+                  setSelectedSkill('all');
+                  setSearchQuery('');
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-xs"
               >
-                <Mail className="w-3 h-3" />
-                <span>Contacter</span>
+                Réinitialiser les filtres
               </button>
             </div>
-          </div>
-        ))}
-      </div>
+          )}
+        </>
+      )}
 
-      {visibleTalents.length === 0 && (
-        <div className="text-center py-16 bg-white rounded-3xl border border-slate-200 p-8 space-y-3">
-          <Users className="w-10 h-10 text-slate-300 mx-auto" />
-          <h3 className="font-bold text-base text-slate-900">
-            Aucun profil ne correspond aux critères sélectionnés
-          </h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Essayez de réinitialiser la recherche ou sélectionnez « Toutes les compétences ».
-          </p>
-          <button
-            onClick={() => {
-              setSelectedCity('all');
-              setSelectedSkill('all');
-              setSearchQuery('');
-            }}
-            className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-xs"
+      {profileModalUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setProfileModalUser(null);
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="talent-profile-title"
+            className="relative max-h-[90vh] w-full max-w-xl space-y-6 overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8"
           >
-            Réinitialiser les filtres
-          </button>
+            <button
+              type="button"
+              onClick={() => setProfileModalUser(null)}
+              className="absolute right-4 top-4 rounded-lg p-2 text-slate-500 transition hover:bg-slate-100"
+              aria-label="Fermer le profil"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="flex flex-col items-center gap-4 pt-3 text-center sm:flex-row sm:items-start sm:text-left">
+              <div className="flex h-36 w-36 shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-blue-600 text-3xl font-extrabold text-white shadow-md">
+                {profileModalUser.avatarUrl ? (
+                  <img
+                    src={profileModalUser.avatarUrl}
+                    alt={`Photo de ${[profileModalUser.firstName, profileModalUser.lastName].filter(Boolean).join(' ')}`}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  `${profileModalUser.firstName[0] || ''}${profileModalUser.lastName[0] || ''}` || 'M'
+                )}
+              </div>
+              <div className="min-w-0 space-y-2 sm:pt-3">
+                <span className="inline-flex rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[10px] font-extrabold uppercase text-slate-700">
+                  {profileModalUser.isMentor ? 'Mentor' : 'Membre'}
+                </span>
+                <h2 id="talent-profile-title" className="text-xl font-bold text-slate-900">
+                  {[profileModalUser.firstName, profileModalUser.lastName].filter(Boolean).join(' ') || 'Membre de La Cellule'}
+                </h2>
+                <p className="text-sm font-medium text-blue-700">
+                  {profileModalUser.title || 'Profil numérique'}
+                </p>
+                <p className="flex items-center justify-center gap-2 text-sm text-slate-500 sm:justify-start">
+                  <MapPin className="h-4 w-4 text-blue-600" />
+                  {profileModalUser.city ? `${profileModalUser.city}, Niger` : 'Niger'}
+                </p>
+              </div>
+            </div>
+
+            {profileModalUser.bio && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-slate-900">À propos</h3>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
+                  {profileModalUser.bio}
+                </p>
+              </div>
+            )}
+
+            {profileModalUser.skills.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-bold text-slate-900">Compétences</h3>
+                <div className="flex flex-wrap gap-2">
+                  {profileModalUser.skills.map((skill) => (
+                    <span
+                      key={skill}
+                      className="rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-mono text-slate-800"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+              <div className="flex items-center gap-4 text-slate-500">
+                {profileModalUser.githubUrl && (
+                  <a href={profileModalUser.githubUrl} target="_blank" rel="noopener noreferrer" aria-label="GitHub" className="transition hover:text-slate-900">
+                    <Github className="h-5 w-5" />
+                  </a>
+                )}
+                {profileModalUser.linkedinUrl && (
+                  <a href={profileModalUser.linkedinUrl} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" className="transition hover:text-blue-600">
+                    <Linkedin className="h-5 w-5" />
+                  </a>
+                )}
+                {profileModalUser.website && (
+                  <a href={profileModalUser.website} target="_blank" rel="noopener noreferrer" aria-label="Site web" className="transition hover:text-blue-600">
+                    <ExternalLink className="h-5 w-5" />
+                  </a>
+                )}
+              </div>
+              {user?.id !== profileModalUser.id && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContactModalUser(profileModalUser);
+                    setProfileModalUser(null);
+                    setContactError(null);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-blue-700"
+                >
+                  <Mail className="h-4 w-4" />
+                  Contacter {profileModalUser.firstName || 'ce membre'}
+                </button>
+              )}
+            </div>
+          </section>
         </div>
       )}
 
-      {/* Safe Contact Modal */}
       {contactModalUser && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white rounded-3xl p-6 sm:p-7 space-y-4 shadow-2xl border border-slate-200 animate-fade-in">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="space-y-0.5">
-                <h3 className="font-bold text-sm text-slate-900">
-                  Message à {contactModalUser.firstName} {contactModalUser.lastName}
-                </h3>
-                <p className="text-[11px] text-blue-700">
-                  {contactModalUser.title} • {contactModalUser.city}
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeContactModal();
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="talent-contact-title"
+            className="w-full max-w-lg space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8"
+          >
+            <header className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="talent-contact-title" className="text-lg font-bold text-slate-900">
+                  Contacter {[contactModalUser.firstName, contactModalUser.lastName].filter(Boolean).join(' ')}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Votre adresse e-mail sera utilisée pour permettre au membre de vous répondre.
                 </p>
               </div>
               <button
-                onClick={() => setContactModalUser(null)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
+                type="button"
+                onClick={closeContactModal}
+                disabled={isSending}
+                className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
+                aria-label="Fermer"
               >
-                ✕
+                <X className="h-4 w-4" />
               </button>
-            </div>
+            </header>
 
-            <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
-              Pour protéger la vie privée de nos membres, ce message est relayé via le serveur sécurisé de La Cellule sans exposer l'e-mail personnel.
-            </div>
-
-            <form onSubmit={handleSendMessage} className="space-y-3 text-xs">
+            <form onSubmit={handleContactSubmit} className="space-y-4">
               <div>
-                <label className="block text-slate-800 font-medium mb-1">
-                  Votre nom ou entreprise
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={senderName}
-                  onChange={e => setSenderName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-800 font-medium mb-1">
-                  Votre e-mail de réponse
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={senderEmail}
-                  onChange={e => setSenderEmail(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-800 font-medium mb-1">
+                <label htmlFor="talent-contact-subject" className="mb-1 block text-sm font-medium text-slate-700">
                   Objet
                 </label>
                 <input
+                  id="talent-contact-subject"
                   type="text"
                   required
+                  maxLength={150}
                   value={contactSubject}
-                  onChange={e => setContactSubject(e.target.value)}
-                  placeholder="Ex: Proposition de collaboration freelance"
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  onChange={(event) => setContactSubject(event.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
-
               <div>
-                <label className="block text-slate-800 font-medium mb-1">
+                <label htmlFor="talent-contact-message" className="mb-1 block text-sm font-medium text-slate-700">
                   Message
                 </label>
                 <textarea
+                  id="talent-contact-message"
                   required
-                  rows={4}
+                  maxLength={5000}
+                  rows={6}
                   value={contactMessage}
-                  onChange={e => setContactMessage(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  onChange={(event) => setContactMessage(event.target.value)}
+                  className="w-full resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
-
-              <div className="pt-2 flex items-center justify-end gap-2">
+              {contactError && (
+                <p className="text-sm text-red-700" role="alert">
+                  {contactError}
+                </p>
+              )}
+              <footer className="flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setContactModalUser(null)}
-                  className="px-4 py-2 rounded-xl font-medium text-slate-600 hover:bg-slate-100"
+                  onClick={closeContactModal}
+                  disabled={isSending}
+                  className="rounded-xl px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center gap-1.5 transition"
+                  disabled={isSending}
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Envoyer</span>
+                  <Send className="h-4 w-4" />
+                  {isSending ? 'Envoi...' : 'Envoyer le message'}
                 </button>
-              </div>
+              </footer>
             </form>
-          </div>
+          </section>
         </div>
       )}
 

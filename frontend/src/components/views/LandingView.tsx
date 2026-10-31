@@ -365,6 +365,9 @@ export const LandingView: React.FC = () => {
         />
         <div className="absolute left-[8%] top-10 h-80 w-80 rounded-full bg-blue-400/20 blur-3xl animate-float-slow motion-reduce:animate-none" />
         <div className="absolute right-[6%] top-24 h-96 w-96 rounded-full bg-indigo-400/15 blur-3xl animate-float-slow-reverse motion-reduce:animate-none" />
+        <div className="absolute right-[12%] top-32 hidden opacity-[0.08] [transform:scale(3)] sm:block">
+          <BrandLogo size="large" markOnly />
+        </div>
       </div>
 
       {/* ============================ Navigation ============================ */}

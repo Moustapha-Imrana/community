@@ -26,6 +26,26 @@ export interface User {
   is_mentor: boolean;
 }
 
+export interface TalentDirectoryUser {
+  id: string;
+  first_name: string;
+  last_name: string;
+  title: string;
+  city: string;
+  bio: string;
+  github_url: string;
+  linkedin_url: string;
+  website: string;
+  skills: string;
+  avatar: string | null;
+  is_mentor: boolean;
+}
+
+export interface TalentContactPayload {
+  subject: string;
+  message: string;
+}
+
 export interface AuthResponse {
   access: string;
   refresh: string;
@@ -80,6 +100,23 @@ export const authService = {
    */
   async getProfile(): Promise<ApiResponse<User>> {
     return apiClient.get<User>('/auth/profile/');
+  },
+
+  /**
+   * Récupère les profils publics de l'annuaire des talents.
+   */
+  async getTalentDirectory(): Promise<ApiResponse<TalentDirectoryUser[]>> {
+    return apiClient.get<TalentDirectoryUser[]>('/auth/users/');
+  },
+
+  /**
+   * Envoie un message à un membre sans exposer son adresse e-mail.
+   */
+  async contactTalent(
+    userId: string,
+    payload: TalentContactPayload
+  ): Promise<ApiResponse<null>> {
+    return apiClient.post<null>(`/auth/users/${userId}/contact/`, payload);
   },
 
   /**

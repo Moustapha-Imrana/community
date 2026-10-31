@@ -4,26 +4,35 @@ from drf_yasg.views import get_schema_view
 from rest_framework.permissions import AllowAny
 from rest_framework_simplejwt.views import TokenRefreshView
 
-from accounts.google_auth import GoogleLoginView
-from accounts.github_auth import GithubLoginView
-
-from accounts.views import (
+from users.github_auth import GithubLoginView
+from users.google_auth import GoogleLoginView
+from users.views import (
     ChangePasswordView,
     LoginView,
     LogoutView,
     RegisterView,
-    UserProfileView,
     RequestPasswordResetView,
-    VerifyOTPView,
     ResetPasswordView,
+    TalentContactView,
+    TalentDirectoryView,
+    UserProfileView,
+    VerifyOTPView,
 )
-
-from event.views import (
-    CommunityEventListView,
+from events.views import (
     CommunityEventCreateView,
     CommunityEventDetailView,
+    CommunityEventListView,
     EventRegistrationCreateView,
     MyEventRegistrationsListView,
+)
+from projects.views import (
+    CommunityProjectListView,
+    CommunityProjectCreateView,
+    CommunityProjectDetailView,
+    JoinProjectView,
+    UpdateContributionStatusView,
+    ProjectContributionsListView,
+    UserContributionsListView
 )
 
 schema_view = get_schema_view(
@@ -40,6 +49,19 @@ schema_view = get_schema_view(
 )
 
 urlpatterns = [
+    # --- Projects ---
+    path("projects/", CommunityProjectListView.as_view(), name="project-list"),
+    path("projects/create/", CommunityProjectCreateView.as_view(), name="project-create"),
+    path(
+        "projects/<uuid:id_project>/",
+        CommunityProjectDetailView.as_view(),
+        name="project-detail",
+    ),
+    path('projects/<uuid:pk>/join/', JoinProjectView.as_view(), name='project-join'),
+    path('projects/<uuid:pk>/contributions/', ProjectContributionsListView.as_view(), name='project-contributions-list'),
+    path('contributions/<uuid:pk>/status/', UpdateContributionStatusView.as_view(), name='contribution-status-update'),
+    path('my-contributions/', UserContributionsListView.as_view(), name='my-contributions'),
+
     # --- Events ---
     path("events/", CommunityEventListView.as_view(), name="event-list"),
     path("events/create/", CommunityEventCreateView.as_view(), name="event-create"),
@@ -61,6 +83,12 @@ urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="api_login"),
     path("auth/logout/", LogoutView.as_view(), name="api_logout"),
     path("auth/profile/", UserProfileView.as_view(), name="api_profile"),
+    path("auth/users/", TalentDirectoryView.as_view(), name="api_talent_directory"),
+    path(
+        "auth/users/<uuid:user_id>/contact/",
+        TalentContactView.as_view(),
+        name="api_talent_contact",
+    ),
     path("auth/change-password/", ChangePasswordView.as_view(), name="api_change_password"),
     path(
         "auth/password-reset/request/",
@@ -82,7 +110,7 @@ urlpatterns = [
     path("auth/google/", GoogleLoginView.as_view(), name="api_google_login"),
     path("auth/github/", GithubLoginView.as_view(), name="api_github_login"),
 
-    # JWT : renouvellement (la route auth/token/, connexion sans limite de débit, est supprimée)
+    # JWT : renouvellement
     path("auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
 
     # Docs

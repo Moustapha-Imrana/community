@@ -45,6 +45,38 @@ class UserSerializer(EmailValidationMixin, serializers.ModelSerializer):
         read_only_fields = ["id", "agree_terms"]
 
 
+class TalentDirectorySerializer(serializers.ModelSerializer):
+    """Informations publiques nécessaires à l'annuaire, sans données privées."""
+
+    class Meta:
+        model = User
+        fields = [
+            "id",
+            "first_name",
+            "last_name",
+            "title",
+            "city",
+            "bio",
+            "github_url",
+            "linkedin_url",
+            "website",
+            "skills",
+            "avatar",
+            "is_mentor",
+        ]
+        read_only_fields = fields
+
+
+class TalentContactSerializer(serializers.Serializer):
+    subject = serializers.CharField(max_length=150, trim_whitespace=True)
+    message = serializers.CharField(max_length=5000, trim_whitespace=True)
+
+    def validate_subject(self, value):
+        if "\r" in value or "\n" in value:
+            raise serializers.ValidationError("L'objet ne peut pas contenir de saut de ligne.")
+        return value
+
+
 class RegisterSerializer(EmailValidationMixin, serializers.ModelSerializer):
     """Inscription : seul endroit où le mot de passe est accepté à la création."""
 
