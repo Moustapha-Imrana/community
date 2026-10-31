@@ -5,7 +5,6 @@ import {
   Partner,
   NewsArticle,
   TrainingResource,
-  ForumQuestion,
   WorkshopPollOption
 } from '../types';
 
@@ -512,61 +511,6 @@ C'est pourquoi La Cellule s'impose un **budget de performance non négociable** 
     readTime: '4 min',
     category: 'Tutoriel',
     tags: ['Performance', 'Sahel', 'PWA', 'GreenIT']
-  }
-];
-
-export const INITIAL_FORUM_QUESTIONS: ForumQuestion[] = [
-  {
-    id: 'faq-001',
-    title: 'Comment installer un environnement Docker propre sur PC modeste (4 Go RAM) sous Ubuntu ?',
-    authorName: 'Saley Harouna',
-    authorCity: 'Niamey (UAM)',
-    authorRole: 'Étudiant L3 Info',
-    date: '2026-10-18',
-    content: 'Bonjour la commu ! Mon PC portable n’a que 4 Go de mémoire RAM. Quand je lance Docker Desktop ou trop de conteneurs, mon système gèle complètement. Quelles sont les optimisations pour limiter la mémoire vive sous Linux ?',
-    answersCount: 7,
-    upvotes: 14,
-    isResolved: true,
-    tags: ['Docker', 'Linux', 'Optimisation', 'Ubuntu']
-  },
-  {
-    id: 'faq-002',
-    title: 'Quel forfait / modem 4G choisir à Niamey pour télétravailler le soir sans coupures ?',
-    authorName: 'Ousmane Dan Baba',
-    authorCity: 'Niamey (Yantala)',
-    authorRole: 'Développeur Freelance',
-    date: '2026-10-17',
-    content: 'Je bosse en freelance avec des clients distants. À partir de 19h dans mon quartier, le réseau sature. Quels sont vos retours d’expérience entre Zamani, Airtel et Moov ? Utilisez-vous une antenne 4G externe ?',
-    answersCount: 11,
-    upvotes: 19,
-    isResolved: false,
-    tags: ['Connexion', '4G', 'Sahel', 'Télétravail']
-  },
-  {
-    id: 'faq-003',
-    title: 'Recevoir ses paiements Upwork / clients internationaux au Niger : quelles solutions légales ?',
-    authorName: 'Idrissa Oumarou',
-    authorCity: 'Niamey',
-    authorRole: 'Mentor La Cellule',
-    date: '2026-10-14',
-    content: 'Guide récapitulatif des méthodes testées par les membres : Payoneer avec carte physique Mastercard, virement bancaire SWIFT vers banques locales (BIA, BOA, Coris) et passerelles de devises. Retours et astuces sur les frais.',
-    answersCount: 16,
-    upvotes: 28,
-    isResolved: true,
-    tags: ['Freelance', 'Paiement', 'International', 'Banque']
-  },
-  {
-    id: 'faq-004',
-    title: 'Mémoire de fin d’études : quels sujets privilégier pour un impact réel sur l’économie nigérienne ?',
-    authorName: 'Amina Zakaria',
-    authorCity: 'Zinder',
-    authorRole: 'Étudiante Master',
-    date: '2026-10-12',
-    content: 'Je commence mon mémoire de fin d’études. Je souhaite développer un projet utile pour notre pays plutôt qu’une énième application de gestion d’hôtel théorique. Avez-vous des pistes en AgriTech ou Santé rurale ?',
-    answersCount: 8,
-    upvotes: 21,
-    isResolved: true,
-    tags: ['Université', 'AgriTech', 'Santé']
   }
 ];
 

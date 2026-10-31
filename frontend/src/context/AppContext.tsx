@@ -9,9 +9,9 @@ import React, {
 } from 'react';
 import { ApiResponse, SESSION_EXPIRED_EVENT } from '../lib/apiClient';
 import { authService, User } from '../services/authService';
+import { forumService } from '../services/forumService';
 import {
   INITIAL_EVENTS,
-  INITIAL_FORUM_QUESTIONS,
   INITIAL_NEWS,
   INITIAL_PARTNERS,
   INITIAL_PROJECTS,
@@ -74,12 +74,15 @@ interface AppContextType {
   news: NewsArticle[];
   trainingResources: TrainingResource[];
   forumQuestions: ForumQuestion[];
+  forumQuestionsLoading: boolean;
+  forumQuestionsError: string | null;
   registrations: EventRegistration[];
   workshopPoll: WorkshopPollOption[];
   votePollOption: (optionId: string) => void;
   hasVotedPoll: boolean;
-  addForumQuestion: (title: string, content: string, tags: string[]) => void;
-  upvoteForumQuestion: (questionId: string) => void;
+  refreshForumQuestions: () => Promise<void>;
+  addForumQuestion: (title: string, content: string, tags: string[]) => Promise<void>;
+  upvoteForumQuestion: (questionId: string) => Promise<void>;
   registerForEvent: (
     eventId: string,
     details: { name: string; email: string; phone: string }
@@ -131,7 +134,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [partners] = useState(INITIAL_PARTNERS);
   const [news] = useState(INITIAL_NEWS);
   const [trainingResources] = useState(INITIAL_TRAINING_RESOURCES);
-  const [forumQuestions, setForumQuestions] = useState(INITIAL_FORUM_QUESTIONS);
+  const [forumQuestions, setForumQuestions] = useState<ForumQuestion[]>([]);
+  const [forumQuestionsLoading, setForumQuestionsLoading] = useState(true);
+  const [forumQuestionsError, setForumQuestionsError] = useState<string | null>(null);
   const [registrations, setRegistrations] = useState<EventRegistration[]>([]);
   const [workshopPoll, setWorkshopPoll] = useState(INITIAL_WORKSHOP_POLL);
   const [hasVotedPoll, setHasVotedPoll] = useState(false);
@@ -300,32 +305,81 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setHasVotedPoll(true);
   };
 
-  const addForumQuestion = (title: string, content: string, tags: string[]) => {
-    setForumQuestions((questions) => [
-      {
-        id: crypto.randomUUID(),
-        title,
-        content,
-        tags,
-        authorName: `${currentUser.firstName} ${currentUser.lastName}`.trim(),
-        authorCity: currentUser.city,
-        authorRole: currentUser.title || 'Membre',
-        date: new Date().toISOString().slice(0, 10),
-        answersCount: 0,
-        upvotes: 0,
-        isResolved: false,
-      },
-      ...questions,
-    ]);
-    showToast('Votre question a été publiée.');
+  const refreshForumQuestions = async () => {
+    setForumQuestionsLoading(true);
+    setForumQuestionsError(null);
+    try {
+      const response = await forumService.getQuestions();
+      if (response.code !== 200 || !response.data) {
+        throw new Error(response.message || 'Impossible de charger le forum.');
+      }
+      setForumQuestions(response.data);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Impossible de charger le forum.';
+      setForumQuestionsError(message);
+      throw error;
+    } finally {
+      setForumQuestionsLoading(false);
+    }
   };
 
-  const upvoteForumQuestion = (questionId: string) => {
+  useEffect(() => {
+    let cancelled = false;
+    if (!hasSession || !user) {
+      setForumQuestions([]);
+      setForumQuestionsError(null);
+      setForumQuestionsLoading(false);
+      return;
+    }
+
+    const loadQuestions = async () => {
+      setForumQuestionsLoading(true);
+      setForumQuestionsError(null);
+      try {
+        const response = await forumService.getQuestions();
+        if (cancelled) return;
+        if (response.code !== 200 || !response.data) {
+          throw new Error(response.message || 'Impossible de charger le forum.');
+        }
+        setForumQuestions(response.data);
+      } catch (error) {
+        console.error('Impossible de charger les questions du forum.', error);
+        if (!cancelled) {
+          setForumQuestionsError(
+            error instanceof Error ? error.message : 'Impossible de charger le forum.'
+          );
+          showToast('Impossible de charger le forum.', 'error');
+        }
+      } finally {
+        if (!cancelled) setForumQuestionsLoading(false);
+      }
+    };
+
+    void loadQuestions();
+    return () => {
+      cancelled = true;
+    };
+  }, [hasSession, user?.id]);
+
+  const addForumQuestion = async (title: string, content: string, tags: string[]) => {
+    const response = await forumService.createQuestion({ title, content, tags });
+    if (response.code !== 201 || !response.data) {
+      throw new Error(response.message || 'Impossible de publier la question.');
+    }
+    setForumQuestionsError(null);
+    setForumQuestions((questions) => [response.data!, ...questions]);
+  };
+
+  const upvoteForumQuestion = async (questionId: string) => {
+    const response = await forumService.toggleQuestionVote(questionId);
+    if (response.code !== 200 || !response.data) {
+      throw new Error(response.message || 'Impossible de voter pour cette question.');
+    }
+    setForumQuestionsError(null);
     setForumQuestions((questions) =>
       questions.map((question) =>
-        question.id === questionId
-          ? { ...question, upvotes: question.upvotes + 1 }
-          : question
+        question.id === questionId ? response.data! : question
       )
     );
   };
@@ -428,10 +482,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         news,
         trainingResources,
         forumQuestions,
+        forumQuestionsLoading,
+        forumQuestionsError,
         registrations,
         workshopPoll,
         votePollOption,
         hasVotedPoll,
+        refreshForumQuestions,
         addForumQuestion,
         upvoteForumQuestion,
         registerForEvent,

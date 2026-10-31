@@ -66,6 +66,7 @@ INSTALLED_APPS = [
     'users.apps.UsersConfig',
     'events.apps.EventConfig',
     'projects.apps.ProjectConfig',
+    'forums.apps.ForumsConfig',
     'api',
 
     'rest_framework',

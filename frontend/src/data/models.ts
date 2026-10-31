@@ -142,11 +142,13 @@ export interface ForumQuestion {
   upvotes: number;
   isResolved: boolean;
   tags: string[];
+  hasVoted?: boolean;
 }
 
 export interface ForumAnswer {
   id: string;
   questionId: string;
+  parentId: string | null;
   authorId: string;
   authorName: string;
   content: string;

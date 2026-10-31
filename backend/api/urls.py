@@ -34,6 +34,11 @@ from projects.views import (
     ProjectContributionsListView,
     UserContributionsListView
 )
+from forums.views import (
+    ForumAnswerListCreateView,
+    ForumQuestionListCreateView,
+    ForumQuestionVoteView,
+)
 
 schema_view = get_schema_view(
     openapi.Info(
@@ -49,6 +54,19 @@ schema_view = get_schema_view(
 )
 
 urlpatterns = [
+    # --- Forum ---
+    path("forum/questions/", ForumQuestionListCreateView.as_view(), name="forum-question-list"),
+    path(
+        "forum/questions/<uuid:question_id>/vote/",
+        ForumQuestionVoteView.as_view(),
+        name="forum-question-vote",
+    ),
+    path(
+        "forum/questions/<uuid:question_id>/answers/",
+        ForumAnswerListCreateView.as_view(),
+        name="forum-question-answers",
+    ),
+
     # --- Projects ---
     path("projects/", CommunityProjectListView.as_view(), name="project-list"),
     path("projects/create/", CommunityProjectCreateView.as_view(), name="project-create"),
