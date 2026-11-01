@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import {
   Calendar,
@@ -7,20 +7,13 @@ import {
   ArrowRight,
   Sparkles,
   CheckCircle,
-  Star,
   Vote,
-  Bell,
   Code2,
   Ticket,
   MessageSquare,
   FileText,
-  UserCheck,
   ChevronRight,
-  Download,
-  Flame,
-  ShieldCheck,
-  Layers,
-  Send
+  BookOpen
 } from 'lucide-react';
 import { EventRegisterModal } from '../modals/EventRegisterModal';
 
@@ -29,10 +22,20 @@ export const HomeView: React.FC = () => {
     currentUser,
     setActiveTab,
     events,
+    eventsLoading,
+    eventsError,
     projects,
+    projectsLoading,
+    projectsError,
     trainingResources,
+    trainingResourcesLoading,
+    trainingResourcesError,
     forumQuestions,
+    forumQuestionsLoading,
+    forumQuestionsError,
     registrations,
+    registrationsLoading,
+    registrationsError,
     workshopPoll,
     votePollOption,
     hasVotedPoll,
@@ -42,37 +45,20 @@ export const HomeView: React.FC = () => {
   } = useApp();
 
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
-  const [alertContact, setAlertContact] = useState(currentUser?.phone || '');
-  const [isAlertSubscribed, setIsAlertSubscribed] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-  // Dynamic Project Star Counters
-  const [projectStars, setProjectStars] = useState<{ [key: string]: number }>({
-    'proj-001': 32,
-    'proj-002': 24,
-    'proj-003': 41,
-  });
-
-  const featuredEvent = events.find(e => e.isFeatured) || events[0];
-  const userRegistration = registrations.find(r => r.eventId === featuredEvent?.id);
-
-  const handleStarProject = (projectId: string, projectTitle: string) => {
-    setProjectStars(prev => ({
-      ...prev,
-      [projectId]: (prev[projectId] || 0) + 1
-    }));
-    showToast(`⭐ Vous soutenez le projet "${projectTitle}" !`);
-  };
-
-  const handleAlertSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!alertContact.trim()) return;
-    setIsAlertSubscribed(true);
-    showToast('✅ Rappel SMS / WhatsApp activé pour vos prochains ateliers !');
-  };
-
-  const downloadResource = (resTitle: string) => {
-    showToast(`📥 Téléchargement de la fiche technique "${resTitle}" (< 50 Ko)`);
-  };
+  const greeting = now.getHours() >= 18 || now.getHours() < 5 ? 'Bonsoir' : 'Bonjour';
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const upcomingEvents = events.filter((event) => event.date >= today);
+  const featuredEvent =
+    upcomingEvents.find((event) => event.isFeatured) ?? upcomingEvents[0];
+  const userRegistration = registrations.find(
+    (registration) => registration.event === featuredEvent?.id
+  );
 
   const totalPollVotes = workshopPoll.reduce((acc, curr) => acc + curr.votes, 0);
 
@@ -100,7 +86,7 @@ export const HomeView: React.FC = () => {
               </div>
 
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                Bonjour, {currentUser?.firstName || 'Membre'} 👋
+                {greeting}, {currentUser?.firstName || 'Membre'} 👋
               </h1>
 
               <p className="text-xs sm:text-sm text-slate-600">
@@ -141,10 +127,10 @@ export const HomeView: React.FC = () => {
                 <Ticket className="w-4 h-4 text-blue-600 group-hover:scale-110 transition-transform" />
               </div>
               <div className="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
-                {registrations.length}
+                {registrationsLoading ? '…' : registrationsError ? '—' : registrations.length}
               </div>
-              <div className="text-[11px] text-blue-600 font-semibold mt-0.5">
-                {registrations.length > 0 ? 'Billet numérique actif' : '0 atelier en attente'}
+              <div className={`text-[11px] font-semibold mt-0.5 ${registrationsError ? 'text-red-700' : 'text-blue-600'}`}>
+                {registrationsError || (registrations.length > 0 ? 'Inscriptions confirmées' : 'Aucune inscription')}
               </div>
             </div>
 
@@ -158,10 +144,10 @@ export const HomeView: React.FC = () => {
                 <FileText className="w-4 h-4 text-blue-600 group-hover:scale-110 transition-transform" />
               </div>
               <div className="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
-                {trainingResources.length}
+                {trainingResourcesLoading ? '…' : trainingResourcesError ? '—' : trainingResources.length}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                Markdown &lt; 50 Ko hors-ligne
+                Ressources documentaires
               </div>
             </div>
 
@@ -175,10 +161,10 @@ export const HomeView: React.FC = () => {
                 <MessageSquare className="w-4 h-4 text-blue-600 group-hover:scale-110 transition-transform" />
               </div>
               <div className="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
-                {forumQuestions.length}
+                {forumQuestionsLoading ? '…' : forumQuestionsError ? '—' : forumQuestions.length}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                Questions & entraide active
+                {forumQuestionsError || 'Questions & entraide active'}
               </div>
             </div>
 
@@ -192,10 +178,10 @@ export const HomeView: React.FC = () => {
                 <Code2 className="w-4 h-4 text-blue-600 group-hover:scale-110 transition-transform" />
               </div>
               <div className="text-2xl sm:text-3xl font-black text-slate-900 font-mono">
-                {projects.length}
+                {projectsLoading ? '…' : projectsError ? '—' : projects.length}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                Projets open source locaux
+                {projectsError || 'Projets de la communauté'}
               </div>
             </div>
 
@@ -221,10 +207,10 @@ export const HomeView: React.FC = () => {
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                  Session en Présentiel
+                  Événement à venir
                 </div>
                 <h2 className="text-lg sm:text-xl font-black text-slate-900">
-                  Prochain Atelier Pratique à Niamey
+                  Prochain événement{featuredEvent ? ` à ${featuredEvent.city}` : ''}
                 </h2>
               </div>
 
@@ -237,7 +223,16 @@ export const HomeView: React.FC = () => {
               </button>
             </div>
 
-            {featuredEvent && (
+            {eventsLoading && (
+              <p className="text-sm text-slate-500" role="status">Chargement des événements…</p>
+            )}
+            {eventsError && (
+              <p className="text-sm text-red-700" role="alert">{eventsError}</p>
+            )}
+            {!eventsLoading && !eventsError && !featuredEvent && (
+              <p className="text-sm text-slate-500">Aucun événement à venir pour le moment.</p>
+            )}
+            {featuredEvent && !eventsError && (
               <div className="p-4 sm:p-5 rounded-xl border border-blue-100 bg-blue-50/30 space-y-4">
                 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -247,12 +242,12 @@ export const HomeView: React.FC = () => {
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
                       <CheckCircle className="w-3 h-3" />
-                      <span>Alimentation Secourue</span>
+                      <span>{featuredEvent.isOnline ? 'En ligne' : 'Présentiel'}</span>
                     </span>
                   </div>
 
                   <span className="text-xs font-semibold text-slate-500 font-mono">
-                    Format 100% Pratique
+                    {featuredEvent.category}
                   </span>
                 </div>
 
@@ -285,43 +280,48 @@ export const HomeView: React.FC = () => {
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-600 font-medium">Jauge de places réservées :</span>
                     <span className="font-bold text-blue-700 font-mono">
-                      {featuredEvent.currentAttendees} / {featuredEvent.maxAttendees} inscrits ({featuredEvent.maxAttendees - featuredEvent.currentAttendees} places disponibles)
+                      {featuredEvent.currentAttendees} / {featuredEvent.maxAttendees} inscrits ({Math.max(0, featuredEvent.maxAttendees - featuredEvent.currentAttendees)} places disponibles)
                     </span>
                   </div>
                   <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
                     <div
                       className="h-full bg-blue-600 rounded-full transition-all duration-500"
-                      style={{ width: `${Math.min(100, (featuredEvent.currentAttendees / featuredEvent.maxAttendees) * 100)}%` }}
+                      style={{ width: `${featuredEvent.maxAttendees > 0 ? Math.min(100, (featuredEvent.currentAttendees / featuredEvent.maxAttendees) * 100) : 0}%` }}
                     />
                   </div>
                 </div>
 
                 {/* Bottom Registration status */}
                 <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-blue-100">
-                  {userRegistration ? (
+                  {registrationsLoading ? (
+                    <p className="text-xs text-slate-500" role="status">Vérification de votre inscription…</p>
+                  ) : userRegistration ? (
                     <div className="w-full flex items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
                       <div className="flex items-center gap-2 text-emerald-800 font-bold">
                         <CheckCircle className="w-4 h-4 text-emerald-600" />
-                        <span>Vous êtes inscrit • Billet N° {userRegistration.ticketCode}</span>
+                        <span>Vous êtes inscrit à cet événement.</span>
                       </div>
                       <button
                         onClick={() => setActiveTab('events')}
                         className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition cursor-pointer"
                       >
-                        Voir QR Code
+                        Voir les événements
                       </button>
                     </div>
                   ) : (
                     <>
                       <span className="text-xs text-slate-500">
-                        Entrée 100% gratuite • Apportez votre PC portable ou travaillez en binôme
+                        {featuredEvent.prerequisites.length > 0
+                          ? featuredEvent.prerequisites.join(' • ')
+                          : 'Consultez les informations de l’événement avant de vous inscrire.'}
                       </span>
                       <button
+                        disabled={featuredEvent.currentAttendees >= featuredEvent.maxAttendees}
                         onClick={() => setRegisterModalOpen(true)}
                         className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition flex items-center justify-center gap-2 cursor-pointer"
                       >
                         <Ticket className="w-4 h-4" />
-                        <span>Réserver ma Place Gratuite</span>
+                        <span>{featuredEvent.currentAttendees >= featuredEvent.maxAttendees ? 'Inscriptions complètes' : 'M’inscrire'}</span>
                       </button>
                     </>
                   )}
@@ -355,6 +355,11 @@ export const HomeView: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {trainingResourcesLoading && <p className="text-sm text-slate-500" role="status">Chargement des fiches…</p>}
+              {trainingResourcesError && <p className="text-sm text-red-700" role="alert">{trainingResourcesError}</p>}
+              {!trainingResourcesLoading && !trainingResourcesError && trainingResources.length === 0 && (
+                <p className="text-sm text-slate-500">Aucune fiche disponible pour le moment.</p>
+              )}
               {trainingResources.slice(0, 4).map(res => (
                 <div
                   key={res.id}
@@ -380,11 +385,11 @@ export const HomeView: React.FC = () => {
                   </div>
 
                   <button
-                    onClick={() => downloadResource(res.title)}
+                    onClick={() => setActiveTab('trainings')}
                     className="w-full py-1.5 px-3 rounded-lg bg-slate-50 hover:bg-blue-600 hover:text-white text-slate-700 border border-slate-200 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>Télécharger Markdown</span>
+                    <BookOpen className="w-3.5 h-3.5" />
+                    <span>Consulter la fiche</span>
                   </button>
                 </div>
               ))}
@@ -394,7 +399,7 @@ export const HomeView: React.FC = () => {
 
         </div>
 
-        {/* Right Column (4 cols) : Sondage Live, Projets & Alertes */}
+        {/* Right Column (4 cols) : Sondage Live & raccourci événement */}
         <div className="lg:col-span-4 space-y-6">
           
           {/* A) SONDAGE LIVE COLLABORATIF */}
@@ -405,7 +410,7 @@ export const HomeView: React.FC = () => {
                 <span>Sondage Communautaire</span>
               </div>
               <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-snug">
-                Prochain thème d'atelier à Niamey ?
+                Prochain thème d'atelier ?
               </h3>
               <p className="text-[11px] text-slate-500">
                 Votez pour orienter le programme de code.
@@ -463,48 +468,7 @@ export const HomeView: React.FC = () => {
             )}
           </div>
 
-          {/* B) RAPPEL SMS / WHATSAPP (DESIGN CLAIR & PROPRE, ZÉRO NOIR) */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-5 sm:p-6 shadow-2xs space-y-3">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                <Bell className="w-3 h-3" />
-                <span>Rappel Atelier</span>
-              </div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-900">
-                Alerte 48h avant l'atelier
-              </h3>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
-                Recevez un rappel SMS / WhatsApp gratuit dès l'ouverture des réservations en salle.
-              </p>
-            </div>
-
-            {!isAlertSubscribed ? (
-              <form onSubmit={handleAlertSubscribe} className="space-y-2">
-                <input
-                  type="text"
-                  required
-                  placeholder="+227 9X XX XX XX ou email"
-                  value={alertContact}
-                  onChange={e => setAlertContact(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 text-xs placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
-                />
-                <button
-                  type="submit"
-                  className="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Activer mon Rappel</span>
-                </button>
-              </form>
-            ) : (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2 text-xs font-bold text-emerald-800">
-                <CheckCircle className="w-4 h-4 text-emerald-600" />
-                <span>Rappels activés pour votre compte !</span>
-              </div>
-            )}
-          </div>
-
-          {/* C) RACCOURCI VERS ORGANISER UN ÉVÉNEMENT */}
+          {/* B) RACCOURCI VERS ORGANISER UN ÉVÉNEMENT */}
           <div className="p-4 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50/40 border border-blue-200/80 space-y-2.5">
             <div className="flex items-center gap-2 text-blue-700 font-bold text-xs">
               <Sparkles className="w-4 h-4 text-amber-500" />
@@ -553,6 +517,11 @@ export const HomeView: React.FC = () => {
           </div>
 
           <div className="space-y-3">
+            {forumQuestionsLoading && <p className="text-sm text-slate-500" role="status">Chargement du forum…</p>}
+            {forumQuestionsError && <p className="text-sm text-red-700" role="alert">{forumQuestionsError}</p>}
+            {!forumQuestionsLoading && !forumQuestionsError && forumQuestions.length === 0 && (
+              <p className="text-sm text-slate-500">Aucune discussion disponible pour le moment.</p>
+            )}
             {forumQuestions.slice(0, 3).map(q => (
               <div
                 key={q.id}
@@ -609,6 +578,11 @@ export const HomeView: React.FC = () => {
           </div>
 
           <div className="space-y-3">
+            {projectsLoading && <p className="text-sm text-slate-500" role="status">Chargement des projets…</p>}
+            {projectsError && <p className="text-sm text-red-700" role="alert">{projectsError}</p>}
+            {!projectsLoading && !projectsError && projects.length === 0 && (
+              <p className="text-sm text-slate-500">Aucun projet disponible pour le moment.</p>
+            )}
             {projects.slice(0, 2).map(proj => (
               <div
                 key={proj.id}
@@ -618,14 +592,9 @@ export const HomeView: React.FC = () => {
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
                     {proj.category}
                   </span>
-                  <button
-                    onClick={() => handleStarProject(proj.id, proj.title)}
-                    className="flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-amber-500 transition cursor-pointer"
-                    title="Soutenir ce projet"
-                  >
-                    <Star className="w-3.5 h-3.5 fill-current text-amber-500" />
-                    <span>{projectStars[proj.id] || 28}</span>
-                  </button>
+                  <span className="text-[10px] font-semibold text-slate-500">
+                    {proj.needsContributors ? 'Contributeurs recherchés' : proj.status}
+                  </span>
                 </div>
 
                 <div className="space-y-1">

@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     'news.apps.NewsConfig',
     'polls.apps.PollsConfig',
     'trainings.apps.TrainingsConfig',
+    'notifications.apps.NotificationsConfig',
     'api',
 
     'rest_framework',

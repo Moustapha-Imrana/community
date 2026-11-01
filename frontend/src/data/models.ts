@@ -40,7 +40,7 @@ export interface CommunityEvent {
   title: string;
   poleId: number;
   poleName: string;
-  category: EventCategory;
+  category: string;
   summary: string;
   description: string;
   location: string;

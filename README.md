@@ -7,7 +7,22 @@ Le dépôt contient deux applications suivies ensemble avec Git :
 
 Le frontend communique avec l’API du backend. Le sondage d’atelier, ses votes et
 les suggestions de sujets sont persistés en base de données. Le catalogue des
-formations et le parcours débutant sont également gérés par le backend.
+formations, le parcours débutant et les notifications du compte sont également
+gérés par le backend.
+
+## Notifications
+
+Les notifications sont personnelles et persistées. Une notification est créée
+lorsqu’un membre s’inscrit à un événement, reçoit une réponse à une discussion,
+ou reçoit une demande/réponse concernant une contribution à un projet.
+
+- `GET /api/v1/notifications/` : liste les notifications du compte connecté.
+- `POST /api/v1/notifications/<uuid>/read/` : marque une notification personnelle comme lue.
+- `POST /api/v1/notifications/read-all/` : marque toutes les notifications personnelles comme lues.
+
+Le tableau de bord actualise les notifications périodiquement. Le compteur du
+sidebar distingue les nouveautés par rubrique et la cloche du topbar affiche la
+liste, l’état de lecture et les liens vers les pages concernées.
 
 ## Prérequis
 
@@ -79,7 +94,14 @@ Installez les dépendances et préparez la base SQLite :
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python manage.py migrate
+python manage.py seed_data
 ```
+
+`seed_data` ajoute des données de démonstration pour les comptes, événements,
+projets, forum, partenaires, actualités et sondage. Les formations sont alimentées
+par leurs migrations. La commande peut être relancée sans créer de doublons et
+n’écrase pas les données déjà présentes. Ses comptes de démonstration sont
+inactifs et ne peuvent pas se connecter.
 
 Créez un compte administrateur Django, puis démarrez le serveur :
 

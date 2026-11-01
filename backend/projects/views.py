@@ -7,6 +7,7 @@ from rest_framework.filters import SearchFilter, OrderingFilter
 
 from .models import CommunityProject, ProjectContribution
 from .serializers import CommunityProjectSerializer, ProjectContributionSerializer
+from notifications.models import create_notification
 
 
 class IsOwnerOrReadOnly(permissions.BasePermission):
@@ -69,6 +70,13 @@ class JoinProjectView(APIView):
             user=request.user,
             message=request.data.get('message', '')
         )
+        if project.created_by_id != request.user.id:
+            create_notification(
+                user=project.created_by,
+                title="Nouvelle demande de contribution",
+                message=f"{request.user.username} souhaite rejoindre « {project.title} ».",
+                target_tab="projects",
+            )
         serializer = ProjectContributionSerializer(contribution)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
     
@@ -102,8 +110,17 @@ class UpdateContributionStatusView(APIView):
         if new_status not in ['accepted', 'rejected']:
             return Response({"detail": "Statut invalide."}, status=status.HTTP_400_BAD_REQUEST)
         
+        previous_status = contribution.status
         contribution.status = new_status
         contribution.save()
+        if previous_status != new_status:
+            status_label = "acceptée" if new_status == "accepted" else "refusée"
+            create_notification(
+                user=contribution.user,
+                title="Réponse à votre demande de contribution",
+                message=f"Votre demande pour « {contribution.project.title} » a été {status_label}.",
+                target_tab="projects",
+            )
         
         serializer = ProjectContributionSerializer(contribution)
         return Response(serializer.data, status=status.HTTP_200_OK)

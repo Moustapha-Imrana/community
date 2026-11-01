@@ -32,7 +32,7 @@ export interface EventRegistrationPayload {
 export interface MyEventRegistration {
   id: string;
   event: string;
-  event_detail: CommunityEvent;
+  event_detail?: CommunityEvent;
   name: string;
   email: string;
   phone: string;

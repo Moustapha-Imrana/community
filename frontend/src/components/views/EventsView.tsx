@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { eventService, CommunityEvent } from '../../services/eventService';
+import { CommunityEvent } from '../../types';
 import {
   Calendar,
   Clock,
@@ -16,13 +16,18 @@ import {
 } from 'lucide-react';
 
 export const EventsView: React.FC = () => {
-  const { user, showToast } = useApp();
+  const {
+    user,
+    events,
+    eventsLoading,
+    eventsError,
+    registrations,
+    registerForEvent,
+    showToast,
+  } = useApp();
   
-  // États locaux
-  const [events, setEvents] = useState<CommunityEvent[]>([]);
-  const [registrations, setRegistrations] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [locallyRegisteredEventIds, setLocallyRegisteredEventIds] = useState<string[]>([]);
 
   const [selectedPole, setSelectedPole] = useState<number | 'all'>('all');
   const [viewMode, setViewMode] = useState<'cards' | 'calendar'>('cards');
@@ -33,40 +38,6 @@ export const EventsView: React.FC = () => {
   const [attendeeName, setAttendeeName] = useState('');
   const [attendeeEmail, setAttendeeEmail] = useState('');
   const [attendeePhone, setAttendeePhone] = useState('');
-
-  // Charger les événements depuis le backend Django au montage
-  useEffect(() => {
-    const fetchEvents = async () => {
-      try {
-        setLoading(true);
-        const res = await eventService.getEvents();
-        if (res.code === 200 && res.data) {
-          const formattedEvents = (res.data as any[]).map(ev => ({
-            ...ev,
-            id: ev.id || ev.id_event,
-            poleId: ev.pole_id !== undefined ? ev.pole_id : ev.poleId,
-            poleName: ev.pole_name !== undefined ? ev.pole_name : ev.poleName,
-            maxAttendees: ev.max_attendees !== undefined ? ev.max_attendees : ev.maxAttendees,
-            currentAttendees: ev.current_attendees !== undefined ? ev.current_attendees : ev.currentAttendees,
-            waitingListCount: ev.waiting_list_count !== undefined ? ev.waiting_list_count : (ev.waitingListCount || 0),
-            // Lecture dynamique des nouveaux champs textuels convertis en tableaux pour les listes à puces
-            prerequisites: ev.prerequisites ? ev.prerequisites.split('\n').filter((p: string) => p.trim() !== '') : [],
-            materialsProvided: ev.materials_provided ? ev.materials_provided.split('\n').filter((m: string) => m.trim() !== '') : []
-          }));
-          setEvents(formattedEvents);
-        } else {
-          showToast(res.message || 'Impossible de charger les événements.', 'error');
-        }
-      } catch (error) {
-        console.error(error);
-        showToast('Erreur de connexion avec le serveur.', 'error');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchEvents();
-  }, [showToast]);
 
   // Pré-remplir la modale avec les infos de l'utilisateur connecté
   const handleOpenRegistrationModal = (event: CommunityEvent) => {
@@ -83,7 +54,7 @@ export const EventsView: React.FC = () => {
   };
 
   const filteredEvents = events.filter(e => {
-    if (selectedPole !== 'all' && Number(e.poleId) !== Number(selectedPole)) return false;
+    if (selectedPole !== 'all' && e.poleId !== selectedPole) return false;
     return true;
   });
 
@@ -95,43 +66,25 @@ export const EventsView: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const res = await eventService.registerToEvent(registrationModalEvent.id, {
+      await registerForEvent(registrationModalEvent.id, {
         name: attendeeName.trim(),
         email: attendeeEmail.trim().toLowerCase(),
         phone: attendeePhone.trim(),
       });
 
-      if (res.code === 201) {
-        // Enregistrer la confirmation locale
-        setRegistrations(prev => [
-          ...prev,
-          { eventId: registrationModalEvent.id, userEmail: attendeeEmail.trim().toLowerCase() }
-        ]);
-
-        // Incrémenter dynamiquement le compteur de participants
-        setEvents(prevEvents =>
-          prevEvents.map(ev =>
-            ev.id === registrationModalEvent.id
-              ? { ...ev, currentAttendees: ev.currentAttendees + 1 }
-              : ev
-          )
-        );
-
-        showToast('Inscription confirmée et enregistrée en base de données !', 'success');
-        setRegistrationModalEvent(null);
-      } else {
-        const errorData = res.data as any;
-        const errorMsg =
-          errorData?.non_field_errors?.[0] ||
-          errorData?.email?.[0] ||
-          errorData?.detail ||
-          res.message ||
-          'Erreur lors de l’inscription.';
-        showToast(errorMsg, 'error');
-      }
+      setLocallyRegisteredEventIds((current) =>
+        current.includes(registrationModalEvent.id)
+          ? current
+          : [...current, registrationModalEvent.id]
+      );
+      showToast('Inscription confirmée et enregistrée en base de données !', 'success');
+      setRegistrationModalEvent(null);
     } catch (error) {
-      console.error(error);
-      showToast('Impossible de contacter le serveur.', 'error');
+      console.error('Erreur lors de l’inscription à l’événement.', error);
+      showToast(
+        error instanceof Error ? error.message : 'Impossible de contacter le serveur.',
+        'error'
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -184,7 +137,7 @@ END:VCALENDAR`;
     showToast('Fichier iCalendar (.ics) généré pour votre agenda.');
   };
 
-  if (loading) {
+  if (eventsLoading) {
     return (
       <div className="w-full min-h-[60vh] flex flex-col items-center justify-center space-y-4 bg-white">
         <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
@@ -206,6 +159,12 @@ END:VCALENDAR`;
             Ateliers mensuels, hackathons 48h et conférences professionnelles à Niamey et en région.
           </p>
         </div>
+
+        {eventsError && (
+          <p className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+            {eventsError}
+          </p>
+        )}
 
         {/* View Switcher & CSV export */}
         <div className="flex items-center gap-2 shrink-0">
@@ -293,12 +252,16 @@ END:VCALENDAR`;
       {/* Events Grid / Cards Mode */}
       {viewMode === 'cards' && (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          {filteredEvents.map(event => {
+          {filteredEvents.length === 0 && !eventsError ? (
+            <p className="col-span-full py-8 text-center text-sm text-slate-500">
+              Aucun événement ne correspond à ce filtre.
+            </p>
+          ) : filteredEvents.map(event => {
             const isFull = event.currentAttendees >= event.maxAttendees;
             const remainingSpots = Math.max(0, event.maxAttendees - event.currentAttendees);
             const isRegistered = registrations.some(
-              r => r.eventId === event.id && (user && r.userEmail.toLowerCase() === user.email.toLowerCase())
-            );
+              (registration) => registration.event === event.id
+            ) || locallyRegisteredEventIds.includes(event.id);
 
             return (
               <div
@@ -352,12 +315,22 @@ END:VCALENDAR`;
                   <div className="pt-2 space-y-1">
                     <div className="flex justify-between text-[11px] text-slate-500 font-medium">
                       <span>Inscrits : {event.currentAttendees} / {event.maxAttendees}</span>
-                      <span>{Math.round((event.currentAttendees / event.maxAttendees) * 100) || 0}%</span>
+                      <span>
+                        {event.maxAttendees > 0
+                          ? Math.round((event.currentAttendees / event.maxAttendees) * 100)
+                          : 0}%
+                      </span>
                     </div>
                     <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                       <div
                         className="h-full bg-blue-600 transition-all rounded-full"
-                        style={{ width: `${Math.min(100, (event.currentAttendees / event.maxAttendees) * 100) || 0}%` }}
+                        style={{
+                          width: `${
+                            event.maxAttendees > 0
+                              ? Math.min(100, (event.currentAttendees / event.maxAttendees) * 100)
+                              : 0
+                          }%`,
+                        }}
                       />
                     </div>
                   </div>
@@ -390,13 +363,10 @@ END:VCALENDAR`;
                     ) : (
                       <button
                         onClick={() => handleOpenRegistrationModal(event)}
-                        className={`px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs ${
-                          isFull
-                            ? 'bg-slate-800 hover:bg-slate-900 text-white'
-                            : 'bg-blue-600 hover:bg-blue-700 text-white'
-                        }`}
+                        disabled={isFull}
+                        className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-white transition shadow-xs"
                       >
-                        {isFull ? "Rejoindre liste d'attente" : "S'inscrire (Gratuit)"}
+                        {isFull ? 'Complet' : "S'inscrire"}
                       </button>
                     )}
                   </div>
@@ -412,7 +382,7 @@ END:VCALENDAR`;
       {viewMode === 'calendar' && (
         <div className="rounded-3xl bg-white border border-slate-200 p-6 space-y-4">
           <h3 className="font-bold text-base text-slate-900">
-            Chronologie des Prochains Événements (2026)
+            Chronologie des événements à venir
           </h3>
           <div className="relative border-l-2 border-blue-200 ml-4 space-y-6 py-2">
             {filteredEvents.map(event => (
@@ -442,9 +412,19 @@ END:VCALENDAR`;
                     </button>
                     <button
                       onClick={() => handleOpenRegistrationModal(event)}
-                      className="text-xs font-bold text-slate-800 hover:text-blue-600"
+                      disabled={
+                        event.currentAttendees >= event.maxAttendees ||
+                        registrations.some((registration) => registration.event === event.id) ||
+                        locallyRegisteredEventIds.includes(event.id)
+                      }
+                      className="text-xs font-bold text-slate-800 hover:text-blue-600 disabled:text-slate-400 disabled:cursor-not-allowed"
                     >
-                      S'inscrire
+                      {event.currentAttendees >= event.maxAttendees
+                        ? 'Complet'
+                        : registrations.some((registration) => registration.event === event.id) ||
+                            locallyRegisteredEventIds.includes(event.id)
+                          ? 'Déjà inscrit'
+                          : "S'inscrire"}
                     </button>
                   </div>
                 </div>
@@ -604,7 +584,6 @@ END:VCALENDAR`;
                 </label>
                 <input
                   type="tel"
-                  required
                   value={attendeePhone}
                   onChange={e => setAttendeePhone(e.target.value)}
                   placeholder="+227 90 00 00 00"

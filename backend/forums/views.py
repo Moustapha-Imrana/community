@@ -10,6 +10,7 @@ from .serializers import (
     ForumQuestionCreateSerializer,
     ForumQuestionSerializer,
 )
+from notifications.models import create_notification
 
 
 class ForumQuestionListCreateView(generics.ListCreateAPIView):
@@ -83,6 +84,13 @@ class ForumAnswerListCreateView(generics.ListCreateAPIView):
         )
         serializer.is_valid(raise_exception=True)
         answer = serializer.save(question=question, author=request.user)
+        if question.author_id != request.user.id:
+            create_notification(
+                user=question.author,
+                title="Nouvelle réponse dans votre discussion",
+                message=f"{request.user.username} a répondu à « {question.title} ».",
+                target_tab="forum",
+            )
         return Response(
             self.get_serializer(answer).data,
             status=status.HTTP_201_CREATED,

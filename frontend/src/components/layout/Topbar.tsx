@@ -78,8 +78,6 @@ export interface TopbarNotification {
 interface TopbarProps {
   /** Ouvre la sidebar sur mobile (le bouton n'apparaît que si fourni) */
   onMenuClick?: () => void;
-  notifications?: TopbarNotification[];
-  onMarkAllRead?: () => void;
 }
 
 /* ------------------------------------------------------------------ */
@@ -162,13 +160,17 @@ const LiveClock = memo(function LiveClock() {
 interface NotificationsMenuProps {
   items: TopbarNotification[];
   onSelect: (item: TopbarNotification) => void;
-  onMarkAllRead?: () => void;
+  onMarkAllRead: () => void;
+  loading: boolean;
+  error: string | null;
 }
 
 const NotificationsMenu = memo(function NotificationsMenu({
   items,
   onSelect,
-  onMarkAllRead
+  onMarkAllRead,
+  loading,
+  error
 }: NotificationsMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -204,10 +206,10 @@ const NotificationsMenu = memo(function NotificationsMenu({
         >
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <h2 className="text-sm font-bold text-slate-900">Notifications</h2>
-            {unread > 0 && onMarkAllRead && (
+            {unread > 0 && (
               <button
                 type="button"
-                onClick={onMarkAllRead}
+                onClick={() => void onMarkAllRead()}
                 className={`rounded text-[11px] font-semibold text-blue-600 hover:text-blue-800 ${focusRing}`}
               >
                 Tout marquer comme lu
@@ -215,7 +217,13 @@ const NotificationsMenu = memo(function NotificationsMenu({
             )}
           </div>
 
-          {items.length === 0 ? (
+          {loading ? (
+            <p className="px-4 py-8 text-center text-xs text-slate-500" role="status">
+              Chargement des notifications…
+            </p>
+          ) : error ? (
+            <p className="px-4 py-8 text-center text-xs text-red-700" role="alert">{error}</p>
+          ) : items.length === 0 ? (
             <div className="px-4 py-8 text-center">
               <Bell className="mx-auto h-6 w-6 text-slate-300" aria-hidden="true" />
               <p className="mt-2 text-xs font-semibold text-slate-700">Aucune notification</p>
@@ -261,8 +269,29 @@ const NotificationsMenu = memo(function NotificationsMenu({
 /* Topbar                                                              */
 /* ------------------------------------------------------------------ */
 
-export const Topbar: React.FC<TopbarProps> = ({ onMenuClick, notifications = [], onMarkAllRead }) => {
-  const { activeTab, currentUser, setActiveTab, setIsSearchOpen, logout } = useApp();
+const relativeNotificationTime = (date: string): string => {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 60_000));
+  if (minutes < 1) return 'À l’instant';
+  if (minutes < 60) return `Il y a ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `Il y a ${hours} h`;
+  return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short' }).format(new Date(date));
+};
+
+export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
+  const {
+    activeTab,
+    currentUser,
+    setActiveTab,
+    setIsSearchOpen,
+    logout,
+    notifications,
+    notificationsLoading,
+    notificationsError,
+    markNotificationRead,
+    markAllNotificationsRead,
+    showToast
+  } = useApp();
   const [open, setOpen] = useState(false);
   const [avatarUnavailable, setAvatarUnavailable] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -284,10 +313,42 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick, notifications = [],
 
   const handleNotificationSelect = useCallback(
     (item: TopbarNotification) => {
+      if (!item.read) {
+        void markNotificationRead(item.id).catch((error: unknown) => {
+          console.error('Impossible de marquer la notification comme lue.', error);
+          showToast(
+            error instanceof Error ? error.message : 'Impossible de mettre à jour la notification.',
+            'error'
+          );
+        });
+      }
       if (item.tab) navigateTo(item.tab);
     },
-    [navigateTo]
+    [markNotificationRead, navigateTo, showToast]
   );
+
+  const notificationItems = useMemo<TopbarNotification[]>(
+    () =>
+      notifications.map((item) => ({
+        id: item.id,
+        title: item.title,
+        description: item.message,
+        time: relativeNotificationTime(item.created_at),
+        read: item.is_read,
+        tab: item.target_tab
+      })),
+    [notifications]
+  );
+
+  const handleMarkAllRead = useCallback(() => {
+    void markAllNotificationsRead().catch((error: unknown) => {
+      console.error('Impossible de marquer toutes les notifications comme lues.', error);
+      showToast(
+        error instanceof Error ? error.message : 'Impossible de mettre à jour les notifications.',
+        'error'
+      );
+    });
+  }, [markAllNotificationsRead, showToast]);
 
   const { fullName, initials, role } = useMemo(() => {
     const first = currentUser?.firstName ?? '';
@@ -384,7 +445,13 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick, notifications = [],
             <span className="hidden text-xs font-semibold xl:inline">Événements</span>
           </button>
 
-          <NotificationsMenu items={notifications} onSelect={handleNotificationSelect} onMarkAllRead={onMarkAllRead} />
+          <NotificationsMenu
+            items={notificationItems}
+            onSelect={handleNotificationSelect}
+            onMarkAllRead={handleMarkAllRead}
+            loading={notificationsLoading}
+            error={notificationsError}
+          />
 
           <span className="mx-1 h-7 w-px bg-slate-200" aria-hidden="true" />
 

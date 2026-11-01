@@ -47,6 +47,11 @@ from trainings.views import (
     TrainingResourceDetailView,
     TrainingResourceListView,
 )
+from notifications.views import (
+    NotificationListView,
+    NotificationMarkReadView,
+    NotificationsMarkAllReadView,
+)
 
 schema_view = get_schema_view(
     openapi.Info(
@@ -62,6 +67,19 @@ schema_view = get_schema_view(
 )
 
 urlpatterns = [
+    # --- Notifications ---
+    path("notifications/", NotificationListView.as_view(), name="notification-list"),
+    path(
+        "notifications/<uuid:notification_id>/read/",
+        NotificationMarkReadView.as_view(),
+        name="notification-mark-read",
+    ),
+    path(
+        "notifications/read-all/",
+        NotificationsMarkAllReadView.as_view(),
+        name="notifications-mark-all-read",
+    ),
+
     # --- Formations ---
     path("trainings/resources/", TrainingResourceListView.as_view(), name="training-resource-list"),
     path(

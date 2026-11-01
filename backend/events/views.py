@@ -1,6 +1,7 @@
 from rest_framework import generics, permissions
 from .models import CommunityEvent, EventRegistration
 from .serializers import CommunityEventSerializer, EventRegistrationSerializer
+from notifications.models import create_notification
 
 
 class CommunityEventListView(generics.ListAPIView):
@@ -33,6 +34,13 @@ class EventRegistrationCreateView(generics.CreateAPIView):
     def perform_create(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
         registration = serializer.save(user=user)
+        if user is not None:
+            create_notification(
+                user=user,
+                title="Inscription confirmée",
+                message=f"Votre inscription à « {registration.event.title} » a été enregistrée.",
+                target_tab="events",
+            )
 
         event = registration.event
         event.current_attendees += 1

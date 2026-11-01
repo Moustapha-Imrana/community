@@ -4,6 +4,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .models import ForumAnswer, ForumQuestion, ForumQuestionVote
+from notifications.models import Notification
 
 
 class ForumApiTests(APITestCase):
@@ -91,6 +92,9 @@ class ForumApiTests(APITestCase):
         self.assertEqual(create_response.data["content"], "Une réponse utile.")
         self.assertEqual(create_response.data["author_name"], "helper")
         self.assertEqual(ForumAnswer.objects.filter(question=question).count(), 1)
+        notification = Notification.objects.get(user=self.author)
+        self.assertEqual(notification.target_tab, "forum")
+        self.assertIn(question.title, notification.message)
 
         list_response = self.client.get(url)
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)

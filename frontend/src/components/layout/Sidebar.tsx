@@ -364,11 +364,20 @@ VisitorActions.displayName = 'VisitorActions';
 /* ------------------------------------------------------------------ */
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showFloatingTrigger, badges }) => {
-  const { activeTab, setActiveTab, isAuthenticated } = useApp();
+  const { activeTab, setActiveTab, isAuthenticated, notifications } = useApp();
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [collapsed, setCollapsed] = usePersistedCollapsed();
+  const notificationBadges = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const notification of notifications) {
+      if (!notification.is_read) {
+        counts[notification.target_tab] = (counts[notification.target_tab] ?? 0) + 1;
+      }
+    }
+    return { ...counts, ...badges };
+  }, [badges, notifications]);
 
   // Le mode réduit n'existe qu'en desktop et pour les membres connectés
   const rail = collapsed && isDesktop && isAuthenticated;
@@ -460,7 +469,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
               activeTab={activeTab}
               rail={rail}
               isFirst={index === 0}
-              badges={badges}
+              badges={notificationBadges}
               onSelect={navigateTo}
             />
           ))}
