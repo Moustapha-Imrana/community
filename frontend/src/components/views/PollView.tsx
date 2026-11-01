@@ -1,18 +1,57 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Vote, Sparkles, CheckCircle, BarChart3, MessageSquarePlus } from 'lucide-react';
+import { CheckCircle, BarChart3, MessageSquarePlus } from 'lucide-react';
 
 export const PollView: React.FC = () => {
-  const { workshopPoll, votePollOption, hasVotedPoll, showToast } = useApp();
+  const {
+    workshopPoll,
+    votePollOption,
+    workshopPollLoading,
+    workshopPollError,
+    hasVotedPoll,
+    submitWorkshopSuggestion,
+    showToast,
+  } = useApp();
   const [suggestion, setSuggestion] = useState('');
+  const [isSubmittingSuggestion, setIsSubmittingSuggestion] = useState(false);
+  const [isVoting, setIsVoting] = useState<string | null>(null);
 
   const totalVotes = workshopPoll.reduce((sum, item) => sum + item.votes, 0);
 
-  const handleSuggestionSubmit = (e: React.FormEvent) => {
+  const handleSuggestionSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!suggestion.trim()) return;
-    showToast('Merci ! Votre suggestion de sujet a été transmise aux coordinateurs pédagogiques.');
-    setSuggestion('');
+    if (!suggestion.trim() || isSubmittingSuggestion) return;
+    setIsSubmittingSuggestion(true);
+    try {
+      await submitWorkshopSuggestion(suggestion.trim());
+      showToast('Merci ! Votre suggestion de sujet a été transmise aux coordinateurs pédagogiques.', 'success');
+      setSuggestion('');
+    } catch (error) {
+      console.error('Erreur lors de l’envoi de la suggestion de sujet.', error);
+      showToast(
+        error instanceof Error ? error.message : 'Impossible de transmettre votre suggestion.',
+        'error'
+      );
+    } finally {
+      setIsSubmittingSuggestion(false);
+    }
+  };
+
+  const handleVote = async (optionId: string) => {
+    if (isVoting) return;
+    setIsVoting(optionId);
+    try {
+      await votePollOption(optionId);
+      showToast('Votre vote a bien été enregistré.', 'success');
+    } catch (error) {
+      console.error('Erreur lors du vote pour un atelier.', error);
+      showToast(
+        error instanceof Error ? error.message : 'Impossible d’enregistrer votre vote.',
+        'error'
+      );
+    } finally {
+      setIsVoting(null);
+    }
   };
 
   return (
@@ -49,6 +88,15 @@ export const PollView: React.FC = () => {
         </div>
 
         <div className="space-y-4">
+          {workshopPollLoading && (
+            <p className="text-sm text-slate-500" role="status">Chargement du sondage…</p>
+          )}
+          {workshopPollError && (
+            <p className="text-sm text-red-700" role="alert">{workshopPollError}</p>
+          )}
+          {!workshopPollLoading && !workshopPollError && workshopPoll.length === 0 && (
+            <p className="text-sm text-slate-500">Aucun sujet n’est disponible pour le moment.</p>
+          )}
           {workshopPoll.map(option => {
             const percentage = totalVotes > 0 ? Math.round((option.votes / totalVotes) * 100) : 0;
             return (
@@ -71,10 +119,10 @@ export const PollView: React.FC = () => {
                     </span>
 
                     <button
-                      disabled={hasVotedPoll}
-                      onClick={() => votePollOption(option.id)}
+                      disabled={hasVotedPoll || isVoting !== null || workshopPollLoading || Boolean(workshopPollError)}
+                      onClick={() => void handleVote(option.id)}
                       className={`px-4 py-2 rounded-xl text-xs font-bold transition shadow-2xs ${
-                        hasVotedPoll
+                        hasVotedPoll || isVoting !== null || workshopPollLoading || workshopPollError
                           ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
                           : 'bg-blue-600 hover:bg-blue-700 text-white'
                       }`}
@@ -114,13 +162,16 @@ export const PollView: React.FC = () => {
             placeholder="Ex: Initiation à l'IA locale, Rust pour systèmes embarqués, Docker & CI/CD..."
             value={suggestion}
             onChange={e => setSuggestion(e.target.value)}
+            maxLength={300}
+            disabled={isSubmittingSuggestion}
             className="flex-1 px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           <button
             type="submit"
-            className="px-6 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs shrink-0 transition"
+            disabled={isSubmittingSuggestion || !suggestion.trim()}
+            className="px-6 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs shrink-0 transition disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Suggérer
+            {isSubmittingSuggestion ? 'Envoi…' : 'Suggérer'}
           </button>
         </div>
       </form>

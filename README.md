@@ -3,10 +3,11 @@
 Le dépôt contient deux applications suivies ensemble avec Git :
 
 - `frontend/` : interface React, TypeScript et Vite.
-- `backend/` : projet Django, actuellement utilisé notamment pour l’administration.
+- `backend/` : API Django REST, authentification, données communautaires et administration.
 
-Le frontend ne communique pas encore avec le backend : ils peuvent être lancés
-séparément ou ensemble avec Docker Compose.
+Le frontend communique avec l’API du backend. Le sondage d’atelier, ses votes et
+les suggestions de sujets sont persistés en base de données. Le catalogue des
+formations et le parcours débutant sont également gérés par le backend.
 
 ## Prérequis
 
@@ -89,6 +90,25 @@ python manage.py runserver
 
 Le site Django est accessible à <http://localhost:8000/> et l’administration à
 <http://localhost:8000/admin/>.
+
+Les migrations initialisent également les sujets du sondage. Ses routes,
+réservées aux utilisateurs connectés, sont :
+
+- `GET /api/v1/polls/workshop/` : sujets, résultats et état du vote courant.
+- `POST /api/v1/polls/workshop/` avec `{"option_id": "poll-01"}` : voter une seule fois.
+- `POST /api/v1/polls/workshop/suggestions/` avec `{"topic": "..."}` : proposer un sujet.
+
+Les formations sont consultables sans connexion :
+
+- `GET /api/v1/trainings/resources/` : catalogue sans les contenus Markdown complets.
+- `GET /api/v1/trainings/resources/<id>/` : contenu d’une fiche.
+- `GET /api/v1/trainings/learning-path/` : étapes du parcours débutant.
+
+Les fiches et les étapes se gèrent dans l’administration Django (`/admin/`).
+La migration initiale reprend le catalogue qui était auparavant défini dans le frontend.
+
+Le frontend utilise `VITE_API_URL` pour déterminer l’URL de l’API (par défaut
+`http://localhost:8000/api/v1`, définie dans `frontend/.env.example`).
 
 En local, Django lit les paramètres dans les variables d’environnement et ne charge
 pas automatiquement `backend/.env`. Pour utiliser les connexions Google et GitHub,

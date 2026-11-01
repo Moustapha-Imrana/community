@@ -36,6 +36,8 @@ export const HomeView: React.FC = () => {
     workshopPoll,
     votePollOption,
     hasVotedPoll,
+    workshopPollLoading,
+    workshopPollError,
     showToast
   } = useApp();
 
@@ -411,13 +413,34 @@ export const HomeView: React.FC = () => {
             </div>
 
             <div className="space-y-2">
+              {workshopPollLoading && (
+                <p className="text-xs text-slate-500" role="status">Chargement du sondage…</p>
+              )}
+              {workshopPollError && (
+                <p className="text-xs text-red-700" role="alert">{workshopPollError}</p>
+              )}
+              {!workshopPollLoading && !workshopPollError && workshopPoll.length === 0 && (
+                <p className="text-xs text-slate-500">Aucun sujet disponible pour le moment.</p>
+              )}
               {workshopPoll.map(option => {
                 const pct = totalPollVotes > 0 ? Math.round((option.votes / totalPollVotes) * 100) : 0;
                 return (
                   <div
                     key={option.id}
-                    onClick={() => votePollOption(option.id)}
-                    className="p-3 rounded-xl border border-slate-200 hover:border-blue-400 bg-white transition cursor-pointer relative overflow-hidden group"
+                    onClick={hasVotedPoll || workshopPollLoading || workshopPollError ? undefined : () => {
+                      void votePollOption(option.id).catch((error: unknown) => {
+                        console.error('Erreur lors du vote pour un atelier.', error);
+                        showToast(
+                          error instanceof Error ? error.message : 'Impossible d’enregistrer votre vote.',
+                          'error'
+                        );
+                      });
+                    }}
+                    className={`p-3 rounded-xl border border-slate-200 bg-white transition relative overflow-hidden group ${
+                      hasVotedPoll || workshopPollLoading || workshopPollError
+                        ? 'cursor-default'
+                        : 'hover:border-blue-400 cursor-pointer'
+                    }`}
                   >
                     <div
                       className="absolute inset-y-0 left-0 bg-blue-50/70 transition-all duration-500 pointer-events-none"

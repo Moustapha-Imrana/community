@@ -80,10 +80,17 @@ export interface TrainingResource {
   category: 'linux' | 'git' | 'web' | 'python' | 'devops' | 'mobile';
   level: 'Débutant' | 'Intermédiaire' | 'Avancé';
   summary: string;
-  contentMarkdown: string;
+  contentMarkdown?: string;
   durationMinutes: number;
   instructor: string;
   downloadSizeKb: number;
+  tags: string[];
+}
+
+export interface TrainingPathStep {
+  step: number;
+  title: string;
+  desc: string;
   tags: string[];
 }
 

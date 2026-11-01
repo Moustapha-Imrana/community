@@ -10,12 +10,12 @@ import React, {
 import { ApiResponse, SESSION_EXPIRED_EVENT } from '../lib/apiClient';
 import { authService, User } from '../services/authService';
 import { forumService } from '../services/forumService';
+import { pollService } from '../services/pollService';
+import { trainingService } from '../services/trainingService';
 import {
   INITIAL_EVENTS,
   INITIAL_PROJECTS,
-  INITIAL_TRAINING_RESOURCES,
   INITIAL_USERS,
-  INITIAL_WORKSHOP_POLL,
 } from '../data/mockData';
 import {
   CertificateData,
@@ -24,6 +24,7 @@ import {
   EventRegistration,
   ForumQuestion,
   TrainingResource,
+  TrainingPathStep,
   UserProfile,
   WorkshopPollOption,
 } from '../data/models';
@@ -67,13 +68,21 @@ interface AppContextType {
   users: UserProfile[];
   projects: CommunityProject[];
   trainingResources: TrainingResource[];
+  trainingResourcesLoading: boolean;
+  trainingResourcesError: string | null;
+  trainingPath: TrainingPathStep[];
+  trainingPathLoading: boolean;
+  trainingPathError: string | null;
   forumQuestions: ForumQuestion[];
   forumQuestionsLoading: boolean;
   forumQuestionsError: string | null;
   registrations: EventRegistration[];
   workshopPoll: WorkshopPollOption[];
-  votePollOption: (optionId: string) => void;
+  workshopPollLoading: boolean;
+  workshopPollError: string | null;
+  votePollOption: (optionId: string) => Promise<void>;
   hasVotedPoll: boolean;
+  submitWorkshopSuggestion: (topic: string) => Promise<void>;
   refreshForumQuestions: () => Promise<void>;
   addForumQuestion: (title: string, content: string, tags: string[]) => Promise<void>;
   upvoteForumQuestion: (questionId: string) => Promise<void>;
@@ -125,12 +134,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [events] = useState(INITIAL_EVENTS);
   const [users, setUsers] = useState(INITIAL_USERS);
   const [projects] = useState(INITIAL_PROJECTS);
-  const [trainingResources] = useState(INITIAL_TRAINING_RESOURCES);
+  const [trainingResources, setTrainingResources] = useState<TrainingResource[]>([]);
+  const [trainingResourcesLoading, setTrainingResourcesLoading] = useState(true);
+  const [trainingResourcesError, setTrainingResourcesError] = useState<string | null>(null);
+  const [trainingPath, setTrainingPath] = useState<TrainingPathStep[]>([]);
+  const [trainingPathLoading, setTrainingPathLoading] = useState(true);
+  const [trainingPathError, setTrainingPathError] = useState<string | null>(null);
   const [forumQuestions, setForumQuestions] = useState<ForumQuestion[]>([]);
   const [forumQuestionsLoading, setForumQuestionsLoading] = useState(true);
   const [forumQuestionsError, setForumQuestionsError] = useState<string | null>(null);
   const [registrations, setRegistrations] = useState<EventRegistration[]>([]);
-  const [workshopPoll, setWorkshopPoll] = useState(INITIAL_WORKSHOP_POLL);
+  const [workshopPoll, setWorkshopPoll] = useState<WorkshopPollOption[]>([]);
+  const [workshopPollLoading, setWorkshopPollLoading] = useState(true);
+  const [workshopPollError, setWorkshopPollError] = useState<string | null>(null);
   const [hasVotedPoll, setHasVotedPoll] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [certificateModalData, setCertificateModalData] =
@@ -284,17 +300,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     },
   };
 
-  const votePollOption = (optionId: string) => {
+  const votePollOption = async (optionId: string) => {
     if (hasVotedPoll) {
-      showToast('Vous avez déjà voté pour un atelier.', 'info');
-      return;
+      throw new Error('Vous avez déjà voté pour un atelier.');
     }
-    setWorkshopPoll((options) =>
-      options.map((option) =>
-        option.id === optionId ? { ...option, votes: option.votes + 1 } : option
-      )
-    );
-    setHasVotedPoll(true);
+    const response = await pollService.voteForWorkshop(optionId);
+    if (response.code !== 200 || !response.data) {
+      throw new Error(response.message || 'Impossible d’enregistrer votre vote.');
+    }
+    setWorkshopPoll(response.data.options);
+    setHasVotedPoll(response.data.hasVoted);
+  };
+
+  const submitWorkshopSuggestion = async (topic: string) => {
+    const response = await pollService.submitTopicSuggestion(topic);
+    if (response.code !== 201) {
+      throw new Error(response.message || 'Impossible de transmettre votre suggestion.');
+    }
   };
 
   const refreshForumQuestions = async () => {
@@ -349,6 +371,108 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     };
 
     void loadQuestions();
+    return () => {
+      cancelled = true;
+    };
+  }, [hasSession, user?.id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    trainingService.getResources()
+      .then((response) => {
+        if (response.code !== 200 || !response.data) {
+          throw new Error(response.message || 'Impossible de charger les supports de formation.');
+        }
+        if (!cancelled) {
+          setTrainingResources(response.data);
+          setTrainingResourcesError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Impossible de charger les supports de formation.', error);
+        if (!cancelled) {
+          setTrainingResourcesError(
+            error instanceof Error
+              ? error.message
+              : 'Impossible de charger les supports de formation.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setTrainingResourcesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    trainingService.getLearningPath()
+      .then((response) => {
+        if (response.code !== 200 || !response.data) {
+          throw new Error(response.message || 'Impossible de charger le parcours débutant.');
+        }
+        if (!cancelled) {
+          setTrainingPath(response.data);
+          setTrainingPathError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Impossible de charger le parcours débutant.', error);
+        if (!cancelled) {
+          setTrainingPathError(
+            error instanceof Error
+              ? error.message
+              : 'Impossible de charger le parcours débutant.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setTrainingPathLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!hasSession || !user) {
+      setWorkshopPoll([]);
+      setHasVotedPoll(false);
+      setWorkshopPollError(null);
+      setWorkshopPollLoading(false);
+      return;
+    }
+
+    setWorkshopPollLoading(true);
+    setWorkshopPollError(null);
+    pollService.getWorkshopPoll()
+      .then((response) => {
+        if (response.code !== 200 || !response.data) {
+          throw new Error(response.message || 'Impossible de charger le sondage.');
+        }
+        if (!cancelled) {
+          setWorkshopPoll(response.data.options);
+          setHasVotedPoll(response.data.hasVoted);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('Impossible de charger le sondage.', error);
+        if (!cancelled) {
+          setWorkshopPollError(
+            error instanceof Error ? error.message : 'Impossible de charger le sondage.'
+          );
+          showToast('Impossible de charger le sondage.', 'error');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setWorkshopPollLoading(false);
+      });
+
     return () => {
       cancelled = true;
     };
@@ -471,13 +595,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         users,
         projects,
         trainingResources,
+        trainingResourcesLoading,
+        trainingResourcesError,
+        trainingPath,
+        trainingPathLoading,
+        trainingPathError,
         forumQuestions,
         forumQuestionsLoading,
         forumQuestionsError,
         registrations,
         workshopPoll,
         votePollOption,
+        workshopPollLoading,
+        workshopPollError,
         hasVotedPoll,
+        submitWorkshopSuggestion,
         refreshForumQuestions,
         addForumQuestion,
         upvoteForumQuestion,

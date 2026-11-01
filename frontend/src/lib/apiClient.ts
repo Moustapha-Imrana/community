@@ -23,6 +23,7 @@ const PUBLIC_ENDPOINTS = [
   '/auth/token/',
   '/partners/',
   '/news/',
+  '/trainings/',
   REFRESH_ENDPOINT,
 ];
 const isPublicEndpoint = (endpoint: string) =>

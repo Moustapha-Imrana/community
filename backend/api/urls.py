@@ -41,6 +41,12 @@ from forums.views import (
 )
 from partners.views import PartnerListView, PartnerProposalCreateView
 from news.views import NewsArticleDetailView, NewsArticleListView
+from polls.views import WorkshopPollView, WorkshopTopicSuggestionView
+from trainings.views import (
+    TrainingPathStepListView,
+    TrainingResourceDetailView,
+    TrainingResourceListView,
+)
 
 schema_view = get_schema_view(
     openapi.Info(
@@ -56,12 +62,29 @@ schema_view = get_schema_view(
 )
 
 urlpatterns = [
+    # --- Formations ---
+    path("trainings/resources/", TrainingResourceListView.as_view(), name="training-resource-list"),
+    path(
+        "trainings/resources/<slug:resource_id>/",
+        TrainingResourceDetailView.as_view(),
+        name="training-resource-detail",
+    ),
+    path("trainings/learning-path/", TrainingPathStepListView.as_view(), name="training-path-list"),
+
     # --- Actualités ---
     path("news/", NewsArticleListView.as_view(), name="news-list"),
     path(
         "news/<slug:slug>/",
         NewsArticleDetailView.as_view(),
         name="news-detail",
+    ),
+
+    # --- Sondage ---
+    path("polls/workshop/", WorkshopPollView.as_view(), name="workshop-poll"),
+    path(
+        "polls/workshop/suggestions/",
+        WorkshopTopicSuggestionView.as_view(),
+        name="workshop-topic-suggestions",
     ),
 
     # --- Partenariats ---

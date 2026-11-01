@@ -69,6 +69,8 @@ INSTALLED_APPS = [
     'forums.apps.ForumsConfig',
     'partners.apps.PartnersConfig',
     'news.apps.NewsConfig',
+    'polls.apps.PollsConfig',
+    'trainings.apps.TrainingsConfig',
     'api',
 
     'rest_framework',

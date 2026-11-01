@@ -1,67 +1,90 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { useApp } from '../../context/AppContext';
 import { TrainingResource } from '../../types';
+import { trainingService } from '../../services/trainingService';
 import {
   Download,
   FileText,
-  CheckCircle,
-  ExternalLink,
-  BookOpen
 } from 'lucide-react';
 
 export const TrainingsView: React.FC = () => {
-  const { trainingResources, showToast } = useApp();
+  const {
+    trainingResources,
+    trainingResourcesLoading,
+    trainingResourcesError,
+    trainingPath,
+    trainingPathLoading,
+    trainingPathError,
+    showToast,
+  } = useApp();
   const [selectedResource, setSelectedResource] = useState<TrainingResource | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [downloadingResourceId, setDownloadingResourceId] = useState<string | null>(null);
+  const detailRequestId = useRef(0);
 
-  const beginnerSteps = [
-    {
-      step: 1,
-      title: 'Système & Terminal : Dompter Linux',
-      desc: 'Installer Ubuntu ou Debian. Découvrir les commandes de base du terminal, les permissions chmod et la gestion des paquets apt.',
-      tags: ['Linux', 'Bash', 'SSH']
-    },
-    {
-      step: 2,
-      title: 'Gestion de Versions : Git & GitHub',
-      desc: 'Maîtriser les commits, les branches de travail, la résolution de conflits et soumettre sa première Pull Request.',
-      tags: ['Git', 'GitHub', 'Open Source']
-    },
-    {
-      step: 3,
-      title: 'Programmation Fondamentale : Python 3',
-      desc: 'Variables, structures de données (listes, dictionnaires), fonctions, programmation orientée objet et gestion des exceptions.',
-      tags: ['Python 3', 'Algorithmique']
-    },
-    {
-      step: 4,
-      title: 'APIs & Backend : Conception de Services Web',
-      desc: 'Modélisation relationnelle avec PostgreSQL, endpoints REST sécurisés avec JWT, optimisation des requêtes et cache.',
-      tags: ['APIs REST', 'PostgreSQL', 'Auth JWT']
-    },
-    {
-      step: 5,
-      title: 'Frontend Moderne : React & Tailwind CSS',
-      desc: 'Composants fonctionnels, hooks personnalisés, gestion d’état, design responsive mobile-first et Progressive Web Apps (PWA).',
-      tags: ['React', 'TypeScript', 'Tailwind']
-    },
-    {
-      step: 6,
-      title: 'Déploiement Résilient : Nginx & Cloud',
-      desc: 'Déploiement optimisé, reverse proxy Nginx, certificats SSL Let’s Encrypt et distribution CDN pour le Sahel.',
-      tags: ['Nginx', 'SSL', 'CDN', 'VPS']
+  const handleDownload = async (resource: TrainingResource) => {
+    setDownloadingResourceId(resource.id);
+    try {
+      let markdown = resource.contentMarkdown;
+      if (!markdown) {
+        const response = await trainingService.getResource(resource.id);
+        if (response.code !== 200 || !response.data?.contentMarkdown) {
+          throw new Error(response.message || 'Impossible de télécharger cette fiche.');
+        }
+        markdown = response.data.contentMarkdown;
+      }
+
+      const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${resource.id}_lacellule_guide.md`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Guide "${resource.title.substring(0, 30)}..." téléchargé (${resource.downloadSizeKb} Ko)`);
+    } catch (error) {
+      console.error('Erreur lors du téléchargement de la fiche de formation.', error);
+      showToast(
+        error instanceof Error ? error.message : 'Impossible de télécharger cette fiche.',
+        'error'
+      );
+    } finally {
+      setDownloadingResourceId(null);
     }
-  ];
+  };
 
-  const handleDownload = (resource: TrainingResource) => {
-    const blob = new Blob([resource.contentMarkdown], { type: 'text/markdown;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${resource.id}_lacellule_guide.md`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    showToast(`Guide "${resource.title.substring(0, 30)}..." téléchargé (${resource.downloadSizeKb} Ko)`);
+  const handleOpenResource = async (resource: TrainingResource) => {
+    const requestId = ++detailRequestId.current;
+    setSelectedResource(resource);
+    setDetailLoading(true);
+    setDetailError(null);
+    try {
+      const response = await trainingService.getResource(resource.id);
+      if (response.code !== 200 || !response.data) {
+        throw new Error(response.message || 'Impossible de charger cette fiche.');
+      }
+      if (requestId === detailRequestId.current) setSelectedResource(response.data);
+    } catch (error) {
+      console.error('Erreur lors du chargement de la fiche de formation.', error);
+      if (requestId === detailRequestId.current) {
+        setDetailError(
+          error instanceof Error ? error.message : 'Impossible de charger cette fiche.'
+        );
+      }
+    } finally {
+      if (requestId === detailRequestId.current) setDetailLoading(false);
+    }
+  };
+
+  const closeResource = () => {
+    detailRequestId.current += 1;
+    setSelectedResource(null);
+    setDetailError(null);
+    setDetailLoading(false);
   };
 
   return (
@@ -92,12 +115,21 @@ export const TrainingsView: React.FC = () => {
             </p>
           </div>
           <div className="px-3.5 py-1.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 text-xs font-bold shrink-0 self-start md:self-auto">
-            6 Étapes Clés
+            {trainingPath.length} Étapes Clés
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {beginnerSteps.map(step => (
+          {trainingPathLoading && (
+            <p className="text-sm text-slate-500" role="status">Chargement du parcours…</p>
+          )}
+          {trainingPathError && (
+            <p className="text-sm text-red-700" role="alert">{trainingPathError}</p>
+          )}
+          {!trainingPathLoading && !trainingPathError && trainingPath.length === 0 && (
+            <p className="text-sm text-slate-500">Aucune étape de parcours disponible.</p>
+          )}
+          {trainingPath.map(step => (
             <div
               key={step.step}
               className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3 shadow-2xs hover:border-blue-300 transition"
@@ -106,7 +138,7 @@ export const TrainingsView: React.FC = () => {
                 <span className="w-7 h-7 rounded-lg bg-blue-600 text-white font-extrabold text-xs flex items-center justify-center">
                   0{step.step}
                 </span>
-                <div className="flex gap-1">
+                <div className="flex flex-wrap justify-end gap-1">
                   {step.tags.map((t, i) => (
                     <span key={i} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                       {t}
@@ -137,11 +169,20 @@ export const TrainingsView: React.FC = () => {
             </p>
           </div>
           <div className="text-xs font-semibold text-blue-700">
-            {trainingResources.length} fiches disponibles
+            {trainingResourcesLoading ? 'Chargement…' : `${trainingResources.length} fiches disponibles`}
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {trainingResourcesLoading && (
+            <p className="text-sm text-slate-500" role="status">Chargement des fiches…</p>
+          )}
+          {trainingResourcesError && (
+            <p className="text-sm text-red-700" role="alert">{trainingResourcesError}</p>
+          )}
+          {!trainingResourcesLoading && !trainingResourcesError && trainingResources.length === 0 && (
+            <p className="text-sm text-slate-500">Aucune fiche de formation disponible.</p>
+          )}
           {trainingResources.map(resource => (
             <div
               key={resource.id}
@@ -173,19 +214,20 @@ export const TrainingsView: React.FC = () => {
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <button
-                  onClick={() => setSelectedResource(resource)}
+                  onClick={() => void handleOpenResource(resource)}
                   className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>Consulter en ligne</span>
                 </button>
                 <button
-                  onClick={() => handleDownload(resource)}
+                  onClick={() => void handleDownload(resource)}
+                  disabled={downloadingResourceId === resource.id}
                   className="p-2 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 transition flex items-center gap-1 text-xs font-semibold"
                   title="Télécharger la fiche mémo hors-ligne"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Télécharger</span>
+                  <span>{downloadingResourceId === resource.id ? 'Téléchargement…' : 'Télécharger'}</span>
                 </button>
               </div>
             </div>
@@ -207,15 +249,36 @@ export const TrainingsView: React.FC = () => {
                 </h3>
               </div>
               <button
-                onClick={() => setSelectedResource(null)}
+                onClick={closeResource}
                 className="text-slate-400 hover:text-slate-700 p-1.5 rounded-xl bg-slate-100"
               >
                 ✕
               </button>
             </div>
 
-            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 font-mono text-xs text-slate-800 whitespace-pre-wrap leading-relaxed max-h-96 overflow-y-auto">
-              {selectedResource.contentMarkdown}
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-800 leading-relaxed max-h-96 overflow-y-auto">
+              {detailLoading && <p role="status">Chargement du contenu…</p>}
+              {detailError && <p className="text-red-700" role="alert">{detailError}</p>}
+              {selectedResource.contentMarkdown && (
+                <ReactMarkdown
+                  components={{
+                    h1: ({ children }) => <h1 className="mb-3 text-lg font-bold text-slate-900">{children}</h1>,
+                    h2: ({ children }) => <h2 className="mb-2 mt-4 text-base font-bold text-slate-900">{children}</h2>,
+                    p: ({ children }) => <p className="mb-3">{children}</p>,
+                    ul: ({ children }) => <ul className="mb-3 list-disc space-y-1 pl-5">{children}</ul>,
+                    li: ({ children }) => <li>{children}</li>,
+                    strong: ({ children }) => <strong className="font-bold text-slate-900">{children}</strong>,
+                    pre: ({ children }) => <pre className="my-3 overflow-x-auto rounded-lg bg-slate-900 p-3 text-slate-100">{children}</pre>,
+                    code: ({ children, className }) => (
+                      <code className={`${className ?? ''} rounded bg-slate-200 px-1 py-0.5 font-mono text-[11px]`}>
+                        {children}
+                      </code>
+                    ),
+                  }}
+                >
+                  {selectedResource.contentMarkdown}
+                </ReactMarkdown>
+              )}
             </div>
 
             <div className="flex items-center justify-between pt-2">
@@ -224,17 +287,18 @@ export const TrainingsView: React.FC = () => {
               </span>
               <div className="flex gap-2">
                 <button
-                  onClick={() => setSelectedResource(null)}
+                  onClick={closeResource}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100"
                 >
                   Fermer
                 </button>
                 <button
-                  onClick={() => handleDownload(selectedResource)}
+                  onClick={() => void handleDownload(selectedResource)}
+                  disabled={downloadingResourceId === selectedResource.id || detailLoading}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>Télécharger .md</span>
+                  <span>{downloadingResourceId === selectedResource.id ? 'Téléchargement…' : 'Télécharger .md'}</span>
                 </button>
               </div>
             </div>
