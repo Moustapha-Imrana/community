@@ -12,8 +12,6 @@ import { authService, User } from '../services/authService';
 import { forumService } from '../services/forumService';
 import {
   INITIAL_EVENTS,
-  INITIAL_NEWS,
-  INITIAL_PARTNERS,
   INITIAL_PROJECTS,
   INITIAL_TRAINING_RESOURCES,
   INITIAL_USERS,
@@ -25,8 +23,6 @@ import {
   CommunityProject,
   EventRegistration,
   ForumQuestion,
-  NewsArticle,
-  Partner,
   TrainingResource,
   UserProfile,
   WorkshopPollOption,
@@ -70,8 +66,6 @@ interface AppContextType {
   events: CommunityEvent[];
   users: UserProfile[];
   projects: CommunityProject[];
-  partners: Partner[];
-  news: NewsArticle[];
   trainingResources: TrainingResource[];
   forumQuestions: ForumQuestion[];
   forumQuestionsLoading: boolean;
@@ -131,8 +125,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [events] = useState(INITIAL_EVENTS);
   const [users, setUsers] = useState(INITIAL_USERS);
   const [projects] = useState(INITIAL_PROJECTS);
-  const [partners] = useState(INITIAL_PARTNERS);
-  const [news] = useState(INITIAL_NEWS);
   const [trainingResources] = useState(INITIAL_TRAINING_RESOURCES);
   const [forumQuestions, setForumQuestions] = useState<ForumQuestion[]>([]);
   const [forumQuestionsLoading, setForumQuestionsLoading] = useState(true);
@@ -478,8 +470,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         events,
         users,
         projects,
-        partners,
-        news,
         trainingResources,
         forumQuestions,
         forumQuestionsLoading,

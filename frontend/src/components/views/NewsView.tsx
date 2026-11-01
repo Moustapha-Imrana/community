@@ -1,50 +1,68 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { NewsArticle } from '../../types';
+import { NewsArticle } from '../../data/models';
+import { newsService } from '../../services/newsService';
 import {
-  Rss,
-  Calendar,
-  Clock,
   User,
   ArrowRight,
-  Share2,
-  Copy,
-  Check
 } from 'lucide-react';
 
 export const NewsView: React.FC = () => {
-  const { news, showToast } = useApp();
+  const { showToast } = useApp();
+  const [news, setNews] = useState<NewsArticle[]>([]);
+  const [newsLoading, setNewsLoading] = useState(true);
+  const [newsError, setNewsError] = useState<string | null>(null);
   const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(null);
-  const [showRssModal, setShowRssModal] = useState(false);
-  const [copiedRss, setCopiedRss] = useState(false);
+  const [articleLoading, setArticleLoading] = useState(false);
+  const articleRequestId = useRef(0);
 
-  const generateRssXml = () => {
-    const items = news.map(art => `    <item>
-      <title><![CDATA[${art.title}]]></title>
-      <link>https://lacellule.ne/blog/${art.slug}</link>
-      <guid>https://lacellule.ne/blog/${art.slug}</guid>
-      <pubDate>${new Date(art.publishedAt).toUTCString()}</pubDate>
-      <dc:creator>${art.author}</dc:creator>
-      <description><![CDATA[${art.excerpt}]]></description>
-    </item>`).join('\n');
-
-    return `<?xml version="1.0" encoding="UTF-8" ?>
-<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
-  <channel>
-    <title>LA CELLULE — Communauté des Informaticiens du Niger</title>
-    <link>https://lacellule.ne</link>
-    <description>Actualités, retours d'ateliers et veille technologique au Sahel.</description>
-    <language>fr</language>
-${items}
-  </channel>
-</rss>`;
+  const loadNews = async () => {
+    setNewsLoading(true);
+    setNewsError(null);
+    try {
+      const response = await newsService.getArticles();
+      if (response.code === 200 && response.data) {
+        setNews(response.data);
+      } else {
+        setNewsError(response.message || 'Impossible de charger les actualités.');
+      }
+    } catch (error) {
+      console.error('Impossible de charger les actualités.', error);
+      setNewsError('Impossible de contacter le serveur pour charger les actualités.');
+    } finally {
+      setNewsLoading(false);
+    }
   };
 
-  const copyRssToClipboard = () => {
-    navigator.clipboard.writeText(generateRssXml());
-    setCopiedRss(true);
-    showToast('Flux RSS 2.0 copié dans le presse-papier !');
-    setTimeout(() => setCopiedRss(false), 2500);
+  useEffect(() => {
+    void loadNews();
+  }, []);
+
+  const openArticle = async (article: NewsArticle) => {
+    const requestId = ++articleRequestId.current;
+    setSelectedArticle(article);
+    setArticleLoading(true);
+    try {
+      const response = await newsService.getArticle(article.slug);
+      if (requestId !== articleRequestId.current) return;
+      if (response.code === 200 && response.data) {
+        setSelectedArticle(response.data);
+      } else {
+        showToast(response.message || 'Impossible de charger cet article.', 'error');
+      }
+    } catch (error) {
+      if (requestId !== articleRequestId.current) return;
+      console.error('Impossible de charger le contenu de l’article.', error);
+      showToast('Impossible de contacter le serveur pour charger cet article.', 'error');
+    } finally {
+      if (requestId === articleRequestId.current) setArticleLoading(false);
+    }
+  };
+
+  const closeArticle = () => {
+    articleRequestId.current += 1;
+    setSelectedArticle(null);
+    setArticleLoading(false);
   };
 
   return (
@@ -61,23 +79,42 @@ ${items}
           </p>
         </div>
 
-        <button
-          onClick={() => setShowRssModal(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100 transition self-start md:self-auto"
-        >
-          <Rss className="w-4 h-4" />
-          <span>Flux RSS 2.0</span>
-        </button>
       </div>
 
       {/* Articles Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-8">
-        {news.map(art => (
+        {newsLoading ? (
+          <p className="col-span-full py-8 text-center text-sm text-slate-500">
+            Chargement des actualités...
+          </p>
+        ) : newsError ? (
+          <div className="col-span-full py-8 text-center space-y-3">
+            <p className="text-sm text-red-600">{newsError}</p>
+            <button
+              type="button"
+              onClick={() => void loadNews()}
+              className="text-sm font-semibold text-blue-700 hover:text-blue-800"
+            >
+              Réessayer
+            </button>
+          </div>
+        ) : news.length === 0 ? (
+          <p className="col-span-full py-8 text-center text-sm text-slate-500">
+            Aucune actualité publiée pour le moment.
+          </p>
+        ) : news.map(art => (
           <article
             key={art.id}
             className="p-6 sm:p-8 rounded-3xl bg-white border border-slate-200 hover:border-blue-300 shadow-xs flex flex-col justify-between space-y-4 transition"
           >
             <div className="space-y-3">
+              {art.coverImage && (
+                <img
+                  src={art.coverImage}
+                  alt=""
+                  className="h-44 w-full rounded-2xl object-cover"
+                />
+              )}
               <div className="flex items-center justify-between text-xs">
                 <span className="px-2.5 py-0.5 rounded-full font-bold bg-blue-50 text-blue-700 border border-blue-200">
                   {art.category}
@@ -103,7 +140,7 @@ ${items}
               </div>
 
               <button
-                onClick={() => setSelectedArticle(art)}
+                onClick={() => void openArticle(art)}
                 className="font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 transition"
               >
                 <span>Lire l'article</span>
@@ -135,67 +172,40 @@ ${items}
               </div>
 
               <button
-                onClick={() => setSelectedArticle(null)}
+                onClick={closeArticle}
                 className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 bg-slate-100"
               >
                 ✕
               </button>
             </div>
 
-            <div className="space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line font-serif sm:text-base">
-              {selectedArticle.content}
-            </div>
+            {selectedArticle.coverImage && (
+              <img
+                src={selectedArticle.coverImage}
+                alt=""
+                className="max-h-80 w-full rounded-2xl object-cover"
+              />
+            )}
+
+            {articleLoading ? (
+              <p className="py-8 text-center text-sm text-slate-500" role="status">
+                Chargement de l’article...
+              </p>
+            ) : (
+              <div className="space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line font-serif sm:text-base">
+                {selectedArticle.content}
+              </div>
+            )}
 
             <div className="flex items-center justify-end pt-4 border-t border-slate-100">
               <button
-                onClick={() => setSelectedArticle(null)}
+                onClick={closeArticle}
                 className="px-5 py-2.5 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
               >
                 Fermer la lecture
               </button>
             </div>
 
-          </div>
-        </div>
-      )}
-
-      {/* RSS XML Modal */}
-      {showRssModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="max-w-xl w-full bg-white rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200 animate-fade-in">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2 text-blue-700 font-bold text-sm">
-                <Rss className="w-4 h-4" />
-                <span>Flux RSS 2.0 Officiel</span>
-              </div>
-              <button
-                onClick={() => setShowRssModal(false)}
-                className="text-slate-400 hover:text-slate-700 text-sm font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="text-xs text-slate-600">
-              Abonnez-vous au flux de veille dans votre lecteur RSS préféré (Feedly, NetNewsWire, Miniflux, etc.).
-            </p>
-
-            <pre className="p-4 rounded-2xl bg-slate-50 border border-slate-200 font-mono text-[11px] text-slate-800 overflow-x-auto max-h-60 leading-tight">
-              {generateRssXml()}
-            </pre>
-
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-[11px] text-slate-500 font-mono">
-                Format : RSS 2.0 Valid XML
-              </span>
-              <button
-                onClick={copyRssToClipboard}
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center gap-1.5 transition"
-              >
-                {copiedRss ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedRss ? 'Copié !' : 'Copier le flux RSS'}</span>
-              </button>
-            </div>
           </div>
         </div>
       )}

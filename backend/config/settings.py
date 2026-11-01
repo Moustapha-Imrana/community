@@ -67,6 +67,8 @@ INSTALLED_APPS = [
     'events.apps.EventConfig',
     'projects.apps.ProjectConfig',
     'forums.apps.ForumsConfig',
+    'partners.apps.PartnersConfig',
+    'news.apps.NewsConfig',
     'api',
 
     'rest_framework',
@@ -126,6 +128,7 @@ REST_FRAMEWORK = {
         'github': '10/min',
         'password_reset': '5/hour',
         'talent_contact': '5/hour',
+        'partner_proposal': '5/hour',
     },
     'DEFAULT_RENDERER_CLASSES': [
         'api.renderers.StandardJSONRenderer',

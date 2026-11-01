@@ -109,7 +109,7 @@ export interface Partner {
   name: string;
   type: 'Entreprise' | 'Université / École' | 'Institution' | 'Espace Coworking';
   city: string;
-  logo: string;
+  logo: string | null;
   description: string;
   supportedPoles: string[];
   website?: string;
@@ -121,13 +121,14 @@ export interface NewsArticle {
   title: string;
   slug: string;
   excerpt: string;
-  content: string;
+  content?: string;
   author: string;
   authorRole: string;
   publishedAt: string;
   readTime: string;
   category: 'Annonce' | 'Compte-rendu' | 'Portrait' | 'Tutoriel';
   tags: string[];
+  coverImage?: string | null;
 }
 
 export interface ForumQuestion {

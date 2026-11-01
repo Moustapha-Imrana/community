@@ -39,6 +39,8 @@ from forums.views import (
     ForumQuestionListCreateView,
     ForumQuestionVoteView,
 )
+from partners.views import PartnerListView, PartnerProposalCreateView
+from news.views import NewsArticleDetailView, NewsArticleListView
 
 schema_view = get_schema_view(
     openapi.Info(
@@ -54,6 +56,22 @@ schema_view = get_schema_view(
 )
 
 urlpatterns = [
+    # --- Actualités ---
+    path("news/", NewsArticleListView.as_view(), name="news-list"),
+    path(
+        "news/<slug:slug>/",
+        NewsArticleDetailView.as_view(),
+        name="news-detail",
+    ),
+
+    # --- Partenariats ---
+    path("partners/", PartnerListView.as_view(), name="partner-list"),
+    path(
+        "partners/proposals/",
+        PartnerProposalCreateView.as_view(),
+        name="partner-proposal-create",
+    ),
+
     # --- Forum ---
     path("forum/questions/", ForumQuestionListCreateView.as_view(), name="forum-question-list"),
     path(

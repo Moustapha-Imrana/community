@@ -1,27 +1,97 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
+import { Partner } from '../../data/models';
+import { partnerService } from '../../services/partnerService';
 import {
-  CheckCircle,
+  Loader2,
   Send,
-  Zap,
-  Shield
 } from 'lucide-react';
 
 export const PartnersView: React.FC = () => {
-  const { partners, showToast } = useApp();
+  const { showToast } = useApp();
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [partnersLoading, setPartnersLoading] = useState(true);
+  const [partnersError, setPartnersError] = useState<string | null>(null);
   const [partnerOrg, setPartnerOrg] = useState('');
+  const [partnerType, setPartnerType] = useState<Partner['type']>('Entreprise');
+  const [partnerCity, setPartnerCity] = useState('');
+  const [publicDescription, setPublicDescription] = useState('');
+  const [partnerWebsite, setPartnerWebsite] = useState('');
+  const [partnerLogo, setPartnerLogo] = useState<File | null>(null);
+  const partnerLogoInput = useRef<HTMLInputElement>(null);
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [supportType, setSupportType] = useState('Mise à disposition de salle ou connexion');
   const [proposalDetails, setProposalDetails] = useState('');
+  const [proposalLoading, setProposalLoading] = useState(false);
 
-  const handlePartnerSubmit = (e: React.FormEvent) => {
+  const loadPartners = async () => {
+    setPartnersLoading(true);
+    setPartnersError(null);
+    try {
+      const response = await partnerService.getPartners();
+      if (response.code === 200 && response.data) {
+        setPartners(response.data);
+      } else {
+        setPartnersError(response.message || 'Impossible de charger les partenaires.');
+      }
+    } catch (error) {
+      console.error('Impossible de charger les partenaires.', error);
+      setPartnersError('Impossible de contacter le serveur pour charger les partenaires.');
+    } finally {
+      setPartnersLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadPartners();
+  }, []);
+
+  const handlePartnerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    showToast(`Merci ! Votre proposition de partenariat pour "${partnerOrg}" a été transmise au bureau de coordination de La Cellule.`);
-    setPartnerOrg('');
-    setContactName('');
-    setContactEmail('');
-    setProposalDetails('');
+    if (proposalLoading) return;
+
+    setProposalLoading(true);
+    try {
+      const response = await partnerService.submitProposal({
+        organization: partnerOrg.trim(),
+        partner_type: partnerType,
+        city: partnerCity.trim(),
+        public_description: publicDescription.trim(),
+        website: partnerWebsite.trim(),
+        contact_name: contactName.trim(),
+        contact_email: contactEmail.trim(),
+        support_type: supportType,
+        details: proposalDetails.trim(),
+        logo: partnerLogo,
+      });
+
+      if (response.code !== 201) {
+        showToast(response.message || 'Impossible d’envoyer la proposition.', 'error');
+        return;
+      }
+
+      showToast(
+        `Merci ! Votre proposition de partenariat pour "${partnerOrg}" a été transmise au bureau de coordination de La Cellule.`,
+        'success'
+      );
+      setPartnerOrg('');
+      setPartnerType('Entreprise');
+      setPartnerCity('');
+      setPublicDescription('');
+      setPartnerWebsite('');
+      setPartnerLogo(null);
+      if (partnerLogoInput.current) partnerLogoInput.current.value = '';
+      setContactName('');
+      setContactEmail('');
+      setSupportType('Mise à disposition de salle ou connexion');
+      setProposalDetails('');
+    } catch (error) {
+      console.error('Impossible de transmettre la proposition de partenariat.', error);
+      showToast('Impossible de contacter le serveur.', 'error');
+    } finally {
+      setProposalLoading(false);
+    }
   };
 
   const downloadPartnershipDossier = () => {
@@ -78,13 +148,45 @@ Signé : Le Bureau de Coordination de La Cellule Niger
       {/* Partenaires Confirmés */}
       <div className="space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-          {partners.map(p => (
+          {partnersLoading ? (
+            <p className="col-span-full text-center text-sm text-slate-500">
+              Chargement des partenaires...
+            </p>
+          ) : partnersError ? (
+            <div className="col-span-full text-center space-y-3">
+              <p className="text-sm text-red-600">{partnersError}</p>
+              <button
+                type="button"
+                onClick={() => void loadPartners()}
+                className="text-sm font-semibold text-blue-700 hover:text-blue-800"
+              >
+                Réessayer
+              </button>
+            </div>
+          ) : partners.length === 0 ? (
+            <p className="col-span-full text-center text-sm text-slate-500">
+              Les partenaires seront affichés ici prochainement.
+            </p>
+          ) : partners.map(p => (
             <div
               key={p.id}
               className="p-6 rounded-3xl bg-white border border-slate-200 space-y-3 text-center shadow-xs hover:border-slate-300 transition"
             >
               <div className="w-14 h-14 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center font-black text-blue-700 text-sm">
-                {p.logo}
+                {p.logo ? (
+                  <img
+                    src={p.logo}
+                    alt={`Logo ${p.name}`}
+                    className="w-full h-full rounded-2xl object-contain p-1"
+                  />
+                ) : (
+                  p.name
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map(word => word[0])
+                    .join('')
+                    .toUpperCase()
+                )}
               </div>
               <div>
                 <h4 className="font-bold text-sm text-slate-900">{p.name}</h4>
@@ -96,67 +198,6 @@ Signé : Le Bureau de Coordination de La Cellule Niger
             </div>
           ))}
         </div>
-      </div>
-
-      {/* Value Exchange Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        
-        {/* Ce que vous pouvez soutenir */}
-        <div className="p-8 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-5">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center font-bold">
-            <Zap className="w-6 h-6" />
-          </div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Ce qu'un Partenaire peut Soutenir
-          </h2>
-          <ul className="space-y-3 text-xs sm:text-sm text-slate-600">
-            <li className="flex items-start gap-2.5">
-              <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span><strong>Mise à disposition de locaux :</strong> Prêt de salles climatisées avec vidéoprojecteur pour les ateliers mensuels (le samedi matin).</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span><strong>Sécurisation énergétique :</strong> Prise en charge du carburant groupe électrogène pour pallier les délestages électriques à Niamey.</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span><strong>Connectivité Internet :</strong> Forfaits de données 4G haut débit ou points d'accès temporaires pour les sessions pratiques.</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span><strong>Équipement informatique :</strong> Dons de PC portables reconditionnés pour les étudiants talentueux et défavorisés.</span>
-            </li>
-          </ul>
-        </div>
-
-        {/* Ce que le partenaire reçoit */}
-        <div className="p-8 rounded-3xl bg-white border border-slate-200 shadow-xs space-y-5">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 border border-slate-200 text-slate-900 flex items-center justify-center font-bold">
-            <Shield className="w-6 h-6 text-blue-600" />
-          </div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Ce que le Partenaire Reçoit
-          </h2>
-          <ul className="space-y-3 text-xs sm:text-sm text-slate-600">
-            <li className="flex items-start gap-2.5">
-              <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span><strong>Participation à la vie communautaire :</strong> Possibilité de contribuer aux ateliers et aux projets de formation des membres.</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span><strong>Visibilité institutionnelle :</strong> Mention et logo sur le site officiel, sur les fiches de cours et lors des conférences annuelles.</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span><strong>Impact RSE certifié :</strong> Participation concrète à la formation continue et à l'autonomisation économique des jeunes diplômés du Niger.</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <CheckCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span><strong>Interventions VIP :</strong> Possibilité d'animer une masterclass exclusive ou d'être membre du jury du Hackathon 48h.</span>
-            </li>
-          </ul>
-        </div>
-
       </div>
 
       {/* Formulaire de Proposition de Partenariat */}
@@ -183,6 +224,86 @@ Signé : Le Bureau de Coordination de La Cellule Niger
               placeholder="Ex: Entreprise Télécom / Agence / Université"
               className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-slate-800 font-semibold mb-1">
+                Type de partenaire
+              </label>
+              <select
+                value={partnerType}
+                onChange={e => setPartnerType(e.target.value as Partner['type'])}
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="Entreprise">Entreprise</option>
+                <option value="Université / École">Université / École</option>
+                <option value="Institution">Institution</option>
+                <option value="Espace Coworking">Espace Coworking</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-slate-800 font-semibold mb-1">
+                Ville
+              </label>
+              <input
+                type="text"
+                value={partnerCity}
+                onChange={e => setPartnerCity(e.target.value)}
+                placeholder="Ex: Niamey"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-800 font-semibold mb-1">
+              Description publique du partenaire
+            </label>
+            <textarea
+              rows={3}
+              required
+              value={publicDescription}
+              onChange={e => setPublicDescription(e.target.value)}
+              placeholder="Cette description sera affichée sur l’interface après validation."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-slate-800 font-semibold mb-1">
+                Site web (facultatif)
+              </label>
+              <input
+                type="url"
+                value={partnerWebsite}
+                onChange={e => setPartnerWebsite(e.target.value)}
+                placeholder="https://exemple.ne"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-800 font-semibold mb-1">
+                Logo (facultatif, 5 Mo maximum)
+              </label>
+              <input
+                ref={partnerLogoInput}
+                type="file"
+                accept="image/*"
+                onChange={e => {
+                  const file = e.target.files?.[0] ?? null;
+                  if (file && file.size > 5 * 1024 * 1024) {
+                    showToast('Le logo ne doit pas dépasser 5 Mo.', 'error');
+                    e.target.value = '';
+                    setPartnerLogo(null);
+                    return;
+                  }
+                  setPartnerLogo(file);
+                }}
+                className="w-full text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-semibold file:text-blue-700"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -248,10 +369,15 @@ Signé : Le Bureau de Coordination de La Cellule Niger
           <div className="pt-2 text-right">
             <button
               type="submit"
+              disabled={proposalLoading}
               className="px-6 py-3 rounded-xl font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center gap-2 ml-auto transition"
             >
-              <Send className="w-4 h-4" />
-              <span>Transmettre la Proposition</span>
+              {proposalLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+              <span>{proposalLoading ? 'Transmission...' : 'Transmettre la Proposition'}</span>
             </button>
           </div>
         </form>

@@ -3,7 +3,6 @@ import {
   UserProfile,
   CommunityProject,
   Partner,
-  NewsArticle,
   TrainingResource,
   WorkshopPollOption
 } from '../types';
@@ -468,49 +467,6 @@ Ne jamais renvoyer des champs lourds (comme le texte markdown complet d'un artic
 - \`EventListSerializer\` (champs légers : id, title, date, location, currentAttendees)
 - \`EventDetailSerializer\` (description complète, liste d'intervenants, logistique)
 `
-  }
-];
-
-export const INITIAL_NEWS: NewsArticle[] = [
-  {
-    id: 'news-001',
-    title: 'Lancement officiel de LA CELLULE : La communauté tech nigérienne s’organise !',
-    slug: 'lancement-officiel-la-cellule',
-    excerpt: 'Face aux défis de l’insertion des jeunes diplômés et au besoin croissant de compétences pratiques, informaticiens et passionnés créent La Cellule à Niamey.',
-    content: `C'est dans une ambiance enthousiaste qu'a été annoncé le lancement de **LA CELLULE**, Communauté des Informaticiens du Niger.
-
-Portée par un collectif bénévole d'étudiants, d'ingénieurs et de professionnels du numérique, l'initiative repose sur une formule simple mais puissante : **« Apprendre. Partager. Innover. »**
-
-L'objectif premier est de combler le fossé souvent constaté entre la formation théorique académique et les exigences concrètes des entreprises tech modernes. Le calendrier du premier trimestre 2026 prévoit déjà quatre ateliers pratiques gratuits, un cycle de conférences et le lancement de la première édition du « La Cellule Challenge ».
-
-Toute personne passionnée par le code, l'infrastructure, le design ou les technologies de l'information est chaleureusement invitée à rejoindre la cellule. L'adhésion est gratuite et ouverte à tous les niveaux.`,
-    author: 'Bureau Provisoire',
-    authorRole: 'Coordination Générale',
-    publishedAt: '2026-10-15',
-    readTime: '3 min',
-    category: 'Annonce',
-    tags: ['Communauté', 'Niamey', 'Lancement', 'Jeunesse']
-  },
-  {
-    id: 'news-002',
-    title: 'Pourquoi et comment nous concevons une plateforme web pour connexion 3G instable',
-    slug: 'pourquoi-plateforme-legere-sahel',
-    excerpt: 'Découvrez les choix d’architecture radicaux adoptés par notre équipe : moins de 100 Ko de JS initial, mise en cache agressive et PWA hors-ligne.',
-    content: `Au Niger, naviguer sur le web mobile est souvent une épreuve : forfaits data limités, réseaux 3G parfois saturés en heures de pointe, téléphones d'entrée de gamme dotés de processeurs modestes.
-
-Construire un site web classique pesant 3 Mo de scripts JavaScript et bourré d'animations inutiles serait une contradiction directe avec notre mission d'inclusion.
-
-C'est pourquoi La Cellule s'impose un **budget de performance non négociable** :
-- **Taille de script** : Moins de 100 Ko gzip pour la charge initiale.
-- **Rendu efficace** : Composants optimisés, polices système ou uniques légères, aucune dépendance lourde superflue.
-- **PWA installable** : Le site fonctionne hors-ligne. Une fois visitée, la liste des ateliers et des fiches mémo reste consultable sans internet.
-- **Mode Plein Soleil** : Contraste adapté pour lire son écran sous 42°C sans forcer la luminosité au détriment de la batterie.`,
-    author: 'Moussa Abdoulaye & Aïchatou Seydou',
-    authorRole: 'Pôle Technique',
-    publishedAt: '2026-10-18',
-    readTime: '4 min',
-    category: 'Tutoriel',
-    tags: ['Performance', 'Sahel', 'PWA', 'GreenIT']
   }
 ];
 

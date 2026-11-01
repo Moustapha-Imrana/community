@@ -21,6 +21,8 @@ const PUBLIC_ENDPOINTS = [
   '/auth/github/',
   '/auth/password-reset/',
   '/auth/token/',
+  '/partners/',
+  '/news/',
   REFRESH_ENDPOINT,
 ];
 const isPublicEndpoint = (endpoint: string) =>
