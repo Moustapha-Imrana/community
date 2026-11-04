@@ -1,94 +1,163 @@
-# La Cellule — Communauté des Informaticiens du Niger
+# La Cellule — Communauté des informaticiens du Niger
 
-Le dépôt contient deux applications suivies ensemble avec Git :
+La Cellule est une plateforme communautaire composée d'un frontend web et d'une API. Le dépôt Git contient les deux applications : il suffit de le cloner une seule fois.
 
-- `frontend/` : interface React, TypeScript et Vite.
-- `backend/` : API Django REST, authentification, données communautaires et administration.
+## Sommaire
 
-Le frontend communique avec l’API du backend. Le sondage d’atelier, ses votes et
-les suggestions de sujets sont persistés en base de données. Le catalogue des
-formations, le parcours débutant et les notifications du compte sont également
-gérés par le backend.
+- [Structure du projet](#structure-du-projet)
+- [Prérequis](#prérequis)
+- [Cloner le projet](#cloner-le-projet)
+- [Contribuer au projet](#contribuer-au-projet)
+- [Lancement local sans Docker](#lancement-local-sans-docker)
+- [Lancement avec Docker](#lancement-avec-docker)
+- [Configuration facultative des connexions sociales](#configuration-facultative-des-connexions-sociales)
+- [Tests et vérifications](#tests-et-vérifications)
+- [Dépannage](#dépannage)
+- [Données et sécurité](#données-et-sécurité)
 
-## Notifications
+## Structure du projet
 
-Les notifications sont personnelles et persistées. Une notification est créée
-lorsqu’un membre s’inscrit à un événement, reçoit une réponse à une discussion,
-ou reçoit une demande/réponse concernant une contribution à un projet.
+```text
+community/
+├── backend/                 # API Django REST et administration
+│   ├── api/                 # Routes API, commandes et tests communs
+│   ├── config/              # Configuration Django
+│   ├── events/              # Événements et inscriptions
+│   ├── forums/              # Questions, réponses et votes
+│   ├── news/                # Actualités
+│   ├── notifications/       # Notifications des membres
+│   ├── partners/            # Partenaires et propositions
+│   ├── polls/               # Sondages
+│   ├── projects/            # Projets et contributions
+│   ├── trainings/           # Ressources et parcours de formation
+│   ├── users/               # Comptes et authentification
+│   ├── manage.py
+│   ├── requirements.txt
+│   └── .env.example
+├── frontend/                # Application React, TypeScript et Vite
+│   ├── src/
+│   ├── package.json
+│   └── .env.example
+├── docker-compose.yml       # Démarrage des deux services
+└── README.md
+```
 
-- `GET /api/v1/notifications/` : liste les notifications du compte connecté.
-- `POST /api/v1/notifications/<uuid>/read/` : marque une notification personnelle comme lue.
-- `POST /api/v1/notifications/read-all/` : marque toutes les notifications personnelles comme lues.
-
-Le tableau de bord actualise les notifications périodiquement. Le compteur du
-sidebar distingue les nouveautés par rubrique et la cloche du topbar affiche la
-liste, l’état de lecture et les liens vers les pages concernées.
+Le frontend appelle l'API du backend sous `/api/v1/`. La base de données utilisée par défaut est SQLite. Le backend fournit également l'interface d'administration Django et la documentation interactive de l'API.
 
 ## Prérequis
 
-Pour un lancement local :
+### Pour le lancement local
 
 - Git
-- Node.js 22 ou version compatible avec Vite 8, avec npm
-- Python 3.12 ou version compatible avec Django 6
+- Python 3.12
+- Node.js 22 et npm
 
-Pour le lancement conteneurisé, Docker Engine avec le plugin Docker Compose suffit.
+Les autres bibliothèques Python sont installées depuis `backend/requirements.txt` et celles du frontend depuis `frontend/package-lock.json`.
 
-## Récupérer le projet
+### Pour Docker
+
+- Docker Engine
+- Le plugin Docker Compose (`docker compose`)
+
+Avec Docker, il n'est pas nécessaire d'installer Python, Node.js ou les dépendances du projet sur la machine hôte.
+
+## Cloner le projet
+
+Dépôt à cloner : <https://github.com/Imrana-Moustapha/community.git>
 
 ```sh
-git clone <URL_DU_DEPOT>
+git clone https://github.com/Imrana-Moustapha/community.git
 cd community
 ```
 
-Remplacez `<URL_DU_DEPOT>` par l’URL Git du dépôt.
+Les commandes Docker de ce guide sont à exécuter depuis cette racine. Pour le lancement local, les commandes doivent être exécutées dans `backend/` ou `frontend/`, selon le terminal.
 
-## Lancer le frontend en local
+## Contribuer au projet
 
-Dans un premier terminal, depuis la racine du dépôt :
+Les contributions sont les bienvenues : correction de bugs, nouvelles fonctionnalités, documentation et tests.
 
-```sh
-cd frontend
-cp .env.example .env
-npm ci
-npm run dev
-```
+1. **Forkez** le dépôt sur GitHub si vous n'avez pas les droits d'écriture. Si vous êtes déjà collaborateur, vous pouvez cloner directement le dépôt.
+2. **Clonez votre fork** et ajoutez le dépôt d'origine comme remote `upstream` :
 
-Vite affiche l’adresse locale dans le terminal. Par défaut, le site est disponible
-sur <http://localhost:3000>.
+   ```sh
+   git clone https://github.com/<VOTRE_NOM_GITHUB>/community.git
+   cd community
+   git remote add upstream https://github.com/Imrana-Moustapha/community.git
+   ```
 
-Commandes frontend utiles, à lancer depuis `frontend/` :
+   Si vous avez cloné directement le dépôt, ajoutez-le plutôt sous le nom `origin` et omettez la configuration d'`upstream`.
+3. **Partez de la branche `main` à jour** et créez une branche dédiée à votre changement :
 
-```sh
-npm run lint    # Vérification TypeScript
-npm run build   # Build de production dans frontend/dist/
-npm run preview # Prévisualiser le build
-```
+   ```sh
+   git switch main
+   git fetch upstream
+   git pull --rebase upstream main
+   git switch -c <type>/<description-courte>
+   ```
 
-## Lancer le backend Django en local
+   Pour un clone direct avec le dépôt d'origine nommé `origin`, remplacez `upstream` par `origin`.
+4. **Réalisez votre changement**, puis exécutez les vérifications pertinentes : `python manage.py test` pour le backend, et `npm run lint` ainsi que `npm run build` pour le frontend. Si vous modifiez les deux applications, vérifiez les deux.
+5. **Commitez** avec un message clair, puis poussez votre branche :
 
-Dans un second terminal, depuis la racine :
+   ```sh
+   git add <fichiers-modifies>
+   git commit -m "feat: ajouter une fonctionnalite"
+   git push -u origin <type>/<description-courte>
+   ```
+
+6. **Ouvrez une Pull Request** vers la branche `main` du dépôt [Imrana-Moustapha/community](https://github.com/Imrana-Moustapha/community). Décrivez le problème résolu ou le comportement ajouté, indiquez les tests exécutés et joignez des captures d'écran si le changement touche l'interface.
+
+### Convention de nommage des branches
+
+Utilisez le format `<type>/<description-courte>` : type en minuscules, description concise en kebab-case (mots séparés par des tirets), sans espace ni accent. Choisissez le préfixe correspondant au changement :
+
+| Préfixe | Utilisation | Exemple |
+| --- | --- | --- |
+| `feature/` | Nouvelle fonctionnalité | `feature/notifications-membres` |
+| `fix/` | Correction de bug | `fix/inscription-evenement` |
+| `docs/` | Documentation | `docs/guide-contribution` |
+| `refactor/` | Refactorisation sans changement fonctionnel visé | `refactor/services-api` |
+| `test/` | Ajout ou modification de tests | `test/authentification-api` |
+| `chore/` | Maintenance et tâches techniques | `chore/mise-a-jour-dependances` |
+
+Ne travaillez pas directement sur `main` : utilisez une branche par changement et soumettez une Pull Request. Les exemples de commits existants utilisent notamment le préfixe `feat:` ; les préfixes `fix:`, `docs:`, `refactor:`, `test:` et `chore:` permettent de garder des messages de commit descriptifs et cohérents.
+
+## Lancement local sans Docker
+
+Les deux applications se lancent séparément : démarrez le backend dans un terminal, puis le frontend dans un deuxième terminal. Laissez les deux commandes de serveur en cours d'exécution.
+
+### 1. Configurer et démarrer le backend
+
+Depuis la racine du dépôt :
 
 ```sh
 cd backend
-python3.12 -m venv .venv
+cp .env.example .env
 ```
 
-Activez ensuite l’environnement virtuel.
+Ouvrez `backend/.env` et définissez au minimum une clé `DJANGO_SECRET_KEY` privée. Pour le développement local, définissez également :
 
-Linux/macOS :
+```dotenv
+DJANGO_DEBUG=True
+```
+
+Django charge automatiquement ce fichier `.env`. Pour générer une clé, vous pouvez lancer `python -c "import secrets; print(secrets.token_urlsafe(50))"` et copier le résultat dans `DJANGO_SECRET_KEY`. Les valeurs par défaut de `DJANGO_ALLOWED_HOSTS` conviennent au lancement local.
+
+Créez et activez un environnement virtuel Python :
 
 ```sh
+python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
-Windows PowerShell :
+Sous Windows PowerShell, utilisez plutôt :
 
 ```powershell
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-Installez les dépendances et préparez la base SQLite :
+Installez les dépendances et préparez la base :
 
 ```sh
 python -m pip install --upgrade pip
@@ -97,112 +166,95 @@ python manage.py migrate
 python manage.py seed_data
 ```
 
-`seed_data` ajoute des données de démonstration pour les comptes, événements,
-projets, forum, partenaires, actualités et sondage. Les formations sont alimentées
-par leurs migrations. La commande peut être relancée sans créer de doublons et
-n’écrase pas les données déjà présentes. Ses comptes de démonstration sont
-inactifs et ne peuvent pas se connecter.
+`seed_data` ajoute des données de démonstration (comptes désactivés, événements, projets, forum, partenaires, actualités et sondage). Cette commande est réexécutable sans dupliquer les données existantes. Les ressources et étapes de formation sont initialisées par les migrations.
 
-Créez un compte administrateur Django, puis démarrez le serveur :
+Créez un compte administrateur si vous souhaitez utiliser l'administration Django, puis démarrez l'API :
 
 ```sh
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Le site Django est accessible à <http://localhost:8000/> et l’administration à
-<http://localhost:8000/admin/>.
+Le backend est alors accessible sur <http://localhost:8000/>. L'administration est disponible à <http://localhost:8000/admin/> et la documentation API sur <http://localhost:8000/api/v1/swagger/> (ou <http://localhost:8000/api/v1/redoc/>).
 
-Les migrations initialisent également les sujets du sondage. Ses routes,
-réservées aux utilisateurs connectés, sont :
+### 2. Configurer et démarrer le frontend
 
-- `GET /api/v1/polls/workshop/` : sujets, résultats et état du vote courant.
-- `POST /api/v1/polls/workshop/` avec `{"option_id": "poll-01"}` : voter une seule fois.
-- `POST /api/v1/polls/workshop/suggestions/` avec `{"topic": "..."}` : proposer un sujet.
+Dans un deuxième terminal, placez-vous à la racine du dépôt, puis entrez dans `frontend/` :
 
-Les formations sont consultables sans connexion :
+```sh
+cd frontend
+cp .env.example .env
+npm ci
+npm run dev
+```
 
-- `GET /api/v1/trainings/resources/` : catalogue sans les contenus Markdown complets.
-- `GET /api/v1/trainings/resources/<id>/` : contenu d’une fiche.
-- `GET /api/v1/trainings/learning-path/` : étapes du parcours débutant.
+Le frontend est accessible sur <http://localhost:3000/>. `VITE_API_URL` dans `frontend/.env` doit pointer vers l'API, par défaut `http://localhost:8000/api/v1`. Si vous modifiez ce fichier, redémarrez Vite pour prendre en compte les nouvelles valeurs.
 
-Les fiches et les étapes se gèrent dans l’administration Django (`/admin/`).
-La migration initiale reprend le catalogue qui était auparavant défini dans le frontend.
+Commandes utiles depuis `frontend/` :
 
-Le frontend utilise `VITE_API_URL` pour déterminer l’URL de l’API (par défaut
-`http://localhost:8000/api/v1`, définie dans `frontend/.env.example`).
+```sh
+npm run lint    # Vérification TypeScript
+npm run build   # Build de production dans dist/
+npm run preview # Prévisualisation du build
+```
 
-En local, Django lit les paramètres dans les variables d’environnement et ne charge
-pas automatiquement `backend/.env`. Pour utiliser les connexions Google et GitHub,
-copiez les modèles `.env.example` vers `backend/.env` et `frontend/.env`, puis
-renseignez les identifiants OAuth fournis par Google et GitHub. Le secret GitHub
-reste uniquement dans `backend/.env` ; ne le mettez jamais dans le frontend.
+Pour arrêter les serveurs locaux, faites `Ctrl+C` dans chacun des deux terminaux. Pour quitter l'environnement virtuel Python :
 
-Dans la console Google, configurez l'origine JavaScript autorisée
-`http://localhost:3000` (et `http://127.0.0.1:3000` si vous ouvrez le site avec cette
-adresse) et utilisez le même identifiant client Web côté frontend et backend. Dans
-les paramètres de l'application OAuth GitHub, configurez comme URL de callback
-`http://localhost:3000/auth/github/callback`. Ouvrez le frontend avec `localhost`
-pour que le domaine de callback corresponde aussi à celui de la session du navigateur.
-La valeur
-`GITHUB_REDIRECT_URI` du backend et `VITE_GITHUB_REDIRECT_URI` du frontend doivent
-être identiques à cette URL. Après toute modification du `.env` frontend, relancez
-Vite pour qu'il recharge les variables.
+```sh
+deactivate
+```
 
-Avant un déploiement, configurez également `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=False`
-et `DJANGO_ALLOWED_HOSTS` dans l’environnement du processus, ainsi que les URL et
-identifiants OAuth correspondant au domaine de production.
+## Lancement avec Docker
 
-## Lancer frontend et backend avec Docker
-
-À la racine du dépôt, créez le fichier de configuration local du backend :
+À la racine du dépôt, créez le fichier d'environnement requis par le service backend :
 
 ```sh
 cp backend/.env.example backend/.env
 ```
 
-Modifiez `DJANGO_SECRET_KEY` dans `backend/.env` avec une clé propre à votre
-environnement. Ce fichier est ignoré par Git : ne le commitez pas.
-
-Construisez les images et démarrez les deux services :
+Remplacez `DJANGO_SECRET_KEY` par une clé secrète propre à votre installation (la commande de génération est indiquée dans la section précédente). Si votre clé contient le caractère `$`, entourez sa valeur de guillemets simples dans `backend/.env` pour éviter son interprétation par Docker Compose. Puis construisez les images et démarrez les deux services :
 
 ```sh
 docker compose up --build
 ```
 
+Le backend exécute automatiquement les migrations et collecte les fichiers statiques à son démarrage. Nginx sert le frontend et transmet les requêtes `/api/` au backend.
+
 Adresses par défaut :
 
-- Frontend : <http://localhost:3000>
+- Application : <http://localhost:3000/>
 - Administration Django : <http://localhost:8000/admin/>
+- Documentation API : <http://localhost:8000/api/v1/swagger/>
 
-Le backend applique les migrations et collecte les fichiers statiques à son
-démarrage. Pour créer le compte administrateur Django dans le conteneur, ouvrez un
-autre terminal à la racine et lancez :
+Le conteneur ne crée pas de compte administrateur et ne charge pas automatiquement les données de démonstration. Dans un autre terminal, à la racine du dépôt, exécutez au besoin :
 
 ```sh
 docker compose exec backend python manage.py createsuperuser
+docker compose exec backend python manage.py seed_data
 ```
 
 Commandes Docker utiles :
 
 ```sh
-docker compose ps                    # État et santé des services
-docker compose logs -f frontend      # Logs frontend
-docker compose logs -f backend      # Logs backend
+docker compose ps                    # État des services
+docker compose logs -f backend       # Logs du backend
+docker compose logs -f frontend      # Logs du frontend
 docker compose down                  # Arrêter les services
 ```
 
-Les données SQLite sont stockées dans le volume `sqlite_data` et sont conservées par
-`docker compose down`. Pour supprimer aussi ces données, utilisez
-`docker compose down -v`.
+La base SQLite du conteneur est conservée dans le volume `sqlite_data`, même après `docker compose down`. Pour supprimer aussi la base et toutes les données de ce volume :
 
-Si les ports par défaut sont déjà utilisés, choisissez-en d’autres au lancement :
+```sh
+docker compose down -v
+```
+
+Si les ports par défaut sont occupés, définissez `FRONTEND_PORT` et `BACKEND_PORT` avant le démarrage. Exemple sous Linux/macOS :
 
 ```sh
 FRONTEND_PORT=3300 BACKEND_PORT=8001 docker compose up --build
 ```
 
-Sous PowerShell :
+Sous Windows PowerShell :
 
 ```powershell
 $env:FRONTEND_PORT = "3300"
@@ -210,21 +262,43 @@ $env:BACKEND_PORT = "8001"
 docker compose up --build
 ```
 
-Un service peut aussi être lancé seul, par exemple `docker compose up --build
-frontend` ou `docker compose up --build backend`.
+L'application sera alors sur <http://localhost:3300/> et l'administration sur <http://localhost:8001/admin/>.
 
-## Git
+## Configuration facultative des connexions sociales (lancement local)
 
-Le frontend et le backend font partie du même dépôt. Exécutez les commandes Git depuis
-la racine pour suivre leurs changements ensemble :
+Google et GitHub ne sont pas requis pour démarrer les applications. Pour activer ces connexions :
+
+1. Copiez et renseignez les fichiers `backend/.env` et `frontend/.env` à partir de leurs fichiers `.env.example`.
+2. Pour Google, utilisez le même identifiant client Web dans `GOOGLE_CLIENT_ID` (backend) et `VITE_GOOGLE_CLIENT_ID` (frontend). Ajoutez `http://localhost:3000` aux origines JavaScript autorisées du client OAuth.
+3. Pour GitHub, renseignez `GITHUB_CLIENT_ID` et `GITHUB_CLIENT_SECRET` uniquement dans le backend, puis `VITE_GITHUB_CLIENT_ID` dans le frontend. Configurez l'URL de callback GitHub à `http://localhost:3000/auth/github/callback`, et utilisez cette même valeur dans `GITHUB_REDIRECT_URI` et `VITE_GITHUB_REDIRECT_URI`.
+
+Ouvrez l'application avec `localhost` si les URL OAuth ont été configurées avec `localhost` : le nom d'hôte doit correspondre. Ne mettez jamais un secret OAuth dans une variable `VITE_*`, car ces variables sont intégrées au code frontend rendu public.
+
+## Tests et vérifications
+
+Depuis `backend/`, avec l'environnement virtuel activé :
 
 ```sh
-git status
-git add frontend backend docker-compose.yml README.md .gitignore
-git commit -m "Décrire les changements"
-git push
+python manage.py test
 ```
 
-Les fichiers `.env` locaux, les dépendances installées, les bases SQLite et les
-fichiers générés ne sont pas suivis. Les fichiers `.env.example` sont les modèles de
-configuration à partager.
+Depuis `frontend/` :
+
+```sh
+npm run lint
+npm run build
+```
+
+## Dépannage
+
+- **Le port 3000 ou 8000 est déjà utilisé :** arrêtez l'autre service ou choisissez d'autres ports. Pour Docker, utilisez `FRONTEND_PORT` et `BACKEND_PORT` comme indiqué plus haut.
+- **Le frontend affiche une erreur réseau :** vérifiez que le backend tourne et que `VITE_API_URL` vaut `http://localhost:8000/api/v1` dans `frontend/.env`, puis redémarrez Vite.
+- **`docker compose up` indique que `backend/.env` manque :** créez-le à partir de `backend/.env.example` avant de lancer Docker Compose.
+- **L'administration ne reconnaît pas le compte :** créez le compte dans le même environnement que celui qui exécute le backend. Pour Docker, utilisez `docker compose exec backend python manage.py createsuperuser`.
+- **Les changements de dépendances frontend ne sont pas installés :** depuis `frontend/`, relancez `npm ci`.
+
+## Données et sécurité
+
+- Les fichiers `.env` locaux, la base SQLite locale, les environnements virtuels, les dépendances installées et les fichiers générés sont ignorés par Git. Les fichiers `.env.example` sont les modèles à partager.
+- Ne commitez ni clé Django ni secret OAuth. En particulier, `GITHUB_CLIENT_SECRET` doit rester côté backend.
+- La configuration montrée ici est destinée au développement. Avant un déploiement, configurez une clé secrète dédiée, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS` adapté au domaine, les URL OAuth de production et une stratégie de sauvegarde de la base de données.

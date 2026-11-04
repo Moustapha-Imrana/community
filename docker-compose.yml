@@ -25,6 +25,8 @@ services:
   frontend:
     build:
       context: ./frontend
+    depends_on:
+      - backend
     ports:
       - "${FRONTEND_PORT:-3000}:80"
     healthcheck:
