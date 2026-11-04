@@ -2,19 +2,6 @@
 
 La Cellule est une plateforme communautaire composée d'un frontend web et d'une API. Le dépôt Git contient les deux applications : il suffit de le cloner une seule fois.
 
-## Sommaire
-
-- [Structure du projet](#structure-du-projet)
-- [Prérequis](#prérequis)
-- [Cloner le projet](#cloner-le-projet)
-- [Contribuer au projet](#contribuer-au-projet)
-- [Lancement local sans Docker](#lancement-local-sans-docker)
-- [Lancement avec Docker](#lancement-avec-docker)
-- [Configuration facultative des connexions sociales](#configuration-facultative-des-connexions-sociales)
-- [Tests et vérifications](#tests-et-vérifications)
-- [Dépannage](#dépannage)
-- [Données et sécurité](#données-et-sécurité)
-
 ## Structure du projet
 
 ```text
@@ -86,12 +73,17 @@ Les contributions sont les bienvenues : correction de bugs, nouvelles fonctionna
    ```
 
    Si vous avez cloné directement le dépôt, ajoutez-le plutôt sous le nom `origin` et omettez la configuration d'`upstream`.
-3. **Partez de la branche `main` à jour** et créez une branche dédiée à votre changement :
+3. **Partez de la branche `develop` à jour** et créez une branche dédiée à votre changement. Un clone est normalement déjà placé sur la branche par défaut `develop` ; vérifiez avec `git branch --show-current`. Si vous êtes sur une autre branche, basculez sur `develop` :
 
    ```sh
-   git switch main
+   git switch develop
+   ```
+
+   Mettez ensuite `develop` à jour et créez votre branche :
+
+   ```sh
    git fetch upstream
-   git pull --rebase upstream main
+   git pull --rebase upstream develop
    git switch -c <type>/<description-courte>
    ```
 
@@ -105,7 +97,7 @@ Les contributions sont les bienvenues : correction de bugs, nouvelles fonctionna
    git push -u origin <type>/<description-courte>
    ```
 
-6. **Ouvrez une Pull Request** vers la branche `main` du dépôt [Imrana-Moustapha/community](https://github.com/Imrana-Moustapha/community). Décrivez le problème résolu ou le comportement ajouté, indiquez les tests exécutés et joignez des captures d'écran si le changement touche l'interface.
+6. **Ouvrez une Pull Request** vers la branche `develop` du dépôt [Imrana-Moustapha/community](https://github.com/Imrana-Moustapha/community). Décrivez le problème résolu ou le comportement ajouté, indiquez les tests exécutés et joignez des captures d'écran si le changement touche l'interface.
 
 ### Convention de nommage des branches
 
@@ -120,7 +112,7 @@ Utilisez le format `<type>/<description-courte>` : type en minuscules, descripti
 | `test/` | Ajout ou modification de tests | `test/authentification-api` |
 | `chore/` | Maintenance et tâches techniques | `chore/mise-a-jour-dependances` |
 
-Ne travaillez pas directement sur `main` : utilisez une branche par changement et soumettez une Pull Request. Les exemples de commits existants utilisent notamment le préfixe `feat:` ; les préfixes `fix:`, `docs:`, `refactor:`, `test:` et `chore:` permettent de garder des messages de commit descriptifs et cohérents.
+Ne travaillez pas directement sur `develop` : utilisez une branche par changement et soumettez une Pull Request vers `develop`. Les exemples de commits existants utilisent notamment le préfixe `feat:` ; les préfixes `fix:`, `docs:`, `refactor:`, `test:` et `chore:` permettent de garder des messages de commit descriptifs et cohérents.
 
 ## Lancement local sans Docker
 
