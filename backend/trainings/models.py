@@ -29,6 +29,12 @@ class TrainingResource(models.Model):
 
     class Meta:
         ordering = ["title"]
+        indexes = [
+            models.Index(
+                fields=["is_published", "title"],
+                name="training_public_title_idx",
+            )
+        ]
         verbose_name = "support de formation"
         verbose_name_plural = "supports de formation"
 
@@ -45,6 +51,12 @@ class TrainingPathStep(models.Model):
 
     class Meta:
         ordering = ["step_number"]
+        indexes = [
+            models.Index(
+                fields=["is_published", "step_number"],
+                name="path_public_step_idx",
+            )
+        ]
         verbose_name = "étape du parcours débutant"
         verbose_name_plural = "étapes du parcours débutant"
 

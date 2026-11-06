@@ -46,6 +46,21 @@ class ForumApiTests(APITestCase):
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(list_response.data["results"]), 1)
 
+    def test_question_list_loads_vote_state_without_per_question_queries(self):
+        for index in range(3):
+            ForumQuestion.objects.create(
+                author=self.author,
+                title=f"Question {index}",
+                content="Contenu",
+            )
+        self.client.force_authenticate(user=self.author)
+
+        with self.assertNumQueries(2):
+            response = self.client.get(self.questions_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["results"]), 3)
+
     def test_anonymous_users_cannot_read_or_create_questions(self):
         self.assertEqual(self.client.get(self.questions_url).status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(

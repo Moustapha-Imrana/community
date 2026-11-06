@@ -80,6 +80,14 @@ class User(AbstractUser):
       self.email = self.email.strip().lower()
     super().save(*args, **kwargs)
 
+  class Meta:
+    indexes = [
+        models.Index(
+            fields=["is_active", "talent_directory_consent", "first_name", "last_name"],
+            name="user_talent_directory_idx",
+        )
+    ]
+
   def __str__(self):
     full_name = f"{self.first_name} {self.last_name}".strip() or self.username
     return f"{full_name} ({self.email}) - {self.title}"

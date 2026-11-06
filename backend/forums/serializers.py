@@ -9,7 +9,7 @@ class ForumQuestionSerializer(serializers.ModelSerializer):
     author_role = serializers.SerializerMethodField()
     answers_count = serializers.IntegerField(read_only=True)
     upvotes = serializers.IntegerField(read_only=True)
-    has_voted = serializers.SerializerMethodField()
+    has_voted = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = ForumQuestion
@@ -43,13 +43,6 @@ class ForumQuestionSerializer(serializers.ModelSerializer):
 
     def get_author_role(self, question):
         return "Mentor" if question.author.is_mentor else (question.author.title or "Membre")
-
-    def get_has_voted(self, question):
-        request = self.context.get("request")
-        if not request or not request.user.is_authenticated:
-            return False
-        return question.votes.filter(user=request.user).exists()
-
 
 class ForumQuestionCreateSerializer(serializers.ModelSerializer):
     tags = serializers.ListField(

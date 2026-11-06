@@ -25,8 +25,8 @@ class CommunityProject(models.Model):
     description = models.TextField(verbose_name="Description détaillée")
     
     # Catégorie et Statut
-    category = models.CharField(max_length=100, verbose_name="Catégorie") # ex: OpenSource, AgriTech, Santé
-    status = models.CharField(max_length=50, verbose_name="Statut") # ex: En cours, Prototype, Idée
+    category = models.CharField(max_length=100, db_index=True, verbose_name="Catégorie") # ex: OpenSource, AgriTech, Santé
+    status = models.CharField(max_length=50, db_index=True, verbose_name="Statut") # ex: En cours, Prototype, Idée
     
     # Liens web
     githubUrl = models.URLField(blank=True, null=True, verbose_name="Lien GitHub")
@@ -39,10 +39,18 @@ class CommunityProject(models.Model):
     
     # Métriques et indicateurs
     contributorsCount = models.PositiveIntegerField(default=1, verbose_name="Nombre de contributeurs")
-    needsContributors = models.BooleanField(default=True, verbose_name="Besoin de contributeurs")
+    needsContributors = models.BooleanField(
+        default=True,
+        db_index=True,
+        verbose_name="Besoin de contributeurs",
+    )
     
     # Suivi temporel
-    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Date de création")
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        db_index=True,
+        verbose_name="Date de création",
+    )
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Dernière modification")
 
     class Meta:
@@ -66,7 +74,7 @@ class ProjectContribution(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='project_contributions')
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     message = models.TextField(blank=True, help_text="Message du candidat précisant ses motivations ou compétences")
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         unique_together = ('project', 'user') # Un utilisateur ne postule qu'une seule fois par projet

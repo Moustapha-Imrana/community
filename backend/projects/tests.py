@@ -101,6 +101,16 @@ class CommunityProjectApiTests(APITestCase):
         self.assertEqual(len(response.data["results"]), 1)
         self.assertEqual(response.data["results"][0]["id"], str(self.project.pk))
 
+    def test_project_list_uses_a_bounded_number_of_queries(self):
+        self.create_project(slug="second-project")
+        self.create_project(slug="third-project")
+
+        with self.assertNumQueries(2):
+            response = self.client.get(self.projects_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["results"]), 3)
+
     def test_anonymous_user_can_read_project_detail(self):
         response = self.client.get(
             reverse("project-detail", kwargs={"id_project": self.project.pk})
@@ -276,6 +286,17 @@ class ProjectContributionApiTests(APITestCase):
             owner_response.data["results"][0]["id"],
             str(contribution.pk),
         )
+
+    def test_contribution_list_joins_project_and_user_in_one_query(self):
+        ProjectContribution.objects.create(project=self.project, user=self.applicant)
+        ProjectContribution.objects.create(project=self.project, user=self.other_user)
+        self.client.force_authenticate(user=self.owner)
+
+        with self.assertNumQueries(3):
+            response = self.client.get(self.project_contributions_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["results"]), 2)
 
     def test_only_project_owner_can_update_contribution_status(self):
         contribution = ProjectContribution.objects.create(

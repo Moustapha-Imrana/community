@@ -21,7 +21,7 @@ class CommunityEvent(models.Model):
     materials_provided = models.TextField(blank=True, null=True, help_text="Un élément par ligne")
     location = models.CharField(max_length=255)
     city = models.CharField(max_length=100)
-    date = models.DateField()
+    date = models.DateField(db_index=True)
     time = models.CharField(max_length=50)
     duration = models.CharField(max_length=50)
     max_attendees = models.IntegerField()

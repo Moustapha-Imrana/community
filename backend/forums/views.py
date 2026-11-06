@@ -1,4 +1,4 @@
-from django.db.models import Count
+from django.db.models import BooleanField, Count, Exists, OuterRef, Value
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -13,16 +13,29 @@ from .serializers import (
 from notifications.models import create_notification
 
 
+def questions_with_stats(user):
+    queryset = ForumQuestion.objects.select_related("author").annotate(
+        answers_count=Count("answers", distinct=True),
+        upvotes=Count("votes", distinct=True),
+    )
+    if user and user.is_authenticated:
+        queryset = queryset.annotate(
+            has_voted=Exists(
+                ForumQuestionVote.objects.filter(question_id=OuterRef("pk"), user=user)
+            )
+        )
+    else:
+        queryset = queryset.annotate(
+            has_voted=Value(False, output_field=BooleanField())
+        )
+    return queryset.order_by("-created_at", "pk")
+
+
 class ForumQuestionListCreateView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return (
-            ForumQuestion.objects.select_related("author")
-            .annotate(answers_count=Count("answers", distinct=True), upvotes=Count("votes", distinct=True))
-            .all()
-            .order_by("-created_at", "pk")
-        )
+        return questions_with_stats(self.request.user)
 
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -52,11 +65,7 @@ class ForumQuestionVoteView(APIView):
         )
         if not created:
             vote.delete()
-        question = (
-            ForumQuestion.objects.select_related("author")
-            .annotate(answers_count=Count("answers", distinct=True), upvotes=Count("votes", distinct=True))
-            .get(pk=question.pk)
-        )
+        question = questions_with_stats(request.user).get(pk=question.pk)
         serializer = ForumQuestionSerializer(question, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)
 

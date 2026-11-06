@@ -18,7 +18,7 @@ class NewsArticle(models.Model):
     content = models.TextField()
     author = models.CharField(max_length=255)
     author_role = models.CharField(max_length=255, blank=True)
-    published_at = models.DateTimeField(default=timezone.now)
+    published_at = models.DateTimeField(default=timezone.now, db_index=True)
     reading_minutes = models.PositiveSmallIntegerField(default=1)
     category = models.CharField(max_length=20, choices=Category.choices)
     tags = models.JSONField(default=list, blank=True)
@@ -27,7 +27,7 @@ class NewsArticle(models.Model):
         blank=True,
         null=True,
     )
-    is_published = models.BooleanField(default=False)
+    is_published = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

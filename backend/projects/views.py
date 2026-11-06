@@ -13,7 +13,10 @@ from notifications.models import create_notification
 
 class CommunityProjectListView(generics.ListAPIView):
     """Liste tous les projets communautaires avec options de filtre et recherche."""
-    queryset = CommunityProject.objects.all().order_by("-created_at", "pk")
+    queryset = CommunityProject.objects.select_related("created_by").order_by(
+        "-created_at",
+        "pk",
+    )
     serializer_class = CommunityProjectSerializer
     permission_classes = [permissions.AllowAny]
     
@@ -78,15 +81,19 @@ class ProjectContributionsListView(generics.ListAPIView):
 
     def get_queryset(self):
         project_id = self.kwargs['pk']
-        project = get_object_or_404(CommunityProject, pk=project_id)
+        project = get_object_or_404(
+            CommunityProject.objects.only("id", "created_by_id"),
+            pk=project_id,
+        )
         
         # Vérifier que l'utilisateur connecté est bien le créateur du projet
-        if project.created_by != self.request.user:
+        if project.created_by_id != self.request.user.pk:
             return ProjectContribution.objects.none()
         
-        return ProjectContribution.objects.filter(project=project).order_by(
-            "-created_at",
-            "pk",
+        return (
+            ProjectContribution.objects.filter(project=project)
+            .select_related("project", "user")
+            .order_by("-created_at", "pk")
         )
 
 
@@ -94,7 +101,14 @@ class UpdateContributionStatusView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def patch(self, request, pk):
-        contribution = get_object_or_404(ProjectContribution, pk=pk)
+        contribution = get_object_or_404(
+            ProjectContribution.objects.select_related(
+                "project",
+                "project__created_by",
+                "user",
+            ),
+            pk=pk,
+        )
         
         # Vérifier que le demandeur est bien le créateur du projet associé
         if contribution.project.created_by != request.user:
@@ -125,7 +139,8 @@ class UserContributionsListView(generics.ListAPIView):
     serializer_class = ProjectContributionSerializer
 
     def get_queryset(self):
-        return ProjectContribution.objects.filter(user=self.request.user).order_by(
-            "-created_at",
-            "pk",
+        return (
+            ProjectContribution.objects.filter(user=self.request.user)
+            .select_related("project", "user")
+            .order_by("-created_at", "pk")
         )

@@ -14,7 +14,7 @@ class ForumQuestion(models.Model):
     title = models.CharField(max_length=200)
     content = models.TextField()
     tags = models.JSONField(default=list, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ["-created_at"]
@@ -43,7 +43,7 @@ class ForumAnswer(models.Model):
         related_name="forum_answers",
     )
     content = models.TextField()
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ["-created_at"]
