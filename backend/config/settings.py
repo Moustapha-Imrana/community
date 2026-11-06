@@ -76,6 +76,7 @@ INSTALLED_APPS = [
 
     'rest_framework',
     'drf_yasg',
+    'rest_framework_simplejwt.token_blacklist',
 
     'corsheaders',
 ]
@@ -142,12 +143,8 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'AUTH_HEADER_TYPES': ('Bearer',),
-    # Pour révoquer les refresh tokens à la déconnexion :
-    #  1. ajouter 'rest_framework_simplejwt.token_blacklist' à INSTALLED_APPS
-    #  2. lancer `python manage.py migrate`
-    #  3. décommenter les deux lignes suivantes
-    # 'ROTATE_REFRESH_TOKENS': True,
-    # 'BLACKLIST_AFTER_ROTATION': True,
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
 }
 
 SWAGGER_SETTINGS = {

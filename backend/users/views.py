@@ -142,7 +142,11 @@ class LogoutView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        blacklist_refresh(request.data.get("refresh"), request.user)
+        if not blacklist_refresh(request.data.get("refresh"), request.user):
+            return Response(
+                {"error": "Jeton de renouvellement invalide."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(
             {"message": "Déconnexion réussie."}, status=status.HTTP_200_OK
         )
