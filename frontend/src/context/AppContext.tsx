@@ -63,7 +63,6 @@ interface AppContextType {
   events: CommunityEvent[];
   eventsLoading: boolean;
   eventsError: string | null;
-  users: UserProfile[];
   projects: ApiCommunityProject[];
   projectsLoading: boolean;
   projectsError: string | null;
@@ -99,22 +98,6 @@ interface AppContextType {
     details: { name: string; email: string; phone: string }
   ) => Promise<void>;
   toggleTalentDirectoryConsent: (enabled: boolean) => void;
-  submitMembership: (
-    profile: Pick<
-      UserProfile,
-      | 'firstName'
-      | 'lastName'
-      | 'email'
-      | 'phone'
-      | 'city'
-      | 'title'
-      | 'bio'
-      | 'skills'
-      | 'isInTalentDirectory'
-      | 'role'
-    >
-  ) => void;
-
   // Toast
   toast: Toast | null;
   toastMessage: string | null;
@@ -168,7 +151,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [events, setEvents] = useState<CommunityEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [eventsError, setEventsError] = useState<string | null>(null);
-  const [users, setUsers] = useState<UserProfile[]>([]);
   const [projects, setProjects] = useState<ApiCommunityProject[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState<string | null>(null);
@@ -747,25 +729,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     // TODO(Phase 2): persist this consent on the user profile through the API.
   };
 
-  const submitMembership: AppContextType['submitMembership'] = (profile) => {
-    setUsers((current) => [
-      {
-        ...profile,
-        id: crypto.randomUUID(),
-        status: 'pending',
-        joinedAt: new Date().toISOString().slice(0, 10),
-        completedSteps: {
-          registered: true,
-          validated: false,
-          firstWorkshopAttended: false,
-          firstProjectSubmitted: false,
-          mentorRole: false,
-        },
-      },
-      ...current,
-    ]);
-  };
-
   const showToast = (
     message: string,
     type: 'success' | 'error' | 'info' = 'info'
@@ -792,7 +755,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         events,
         eventsLoading,
         eventsError,
-        users,
         projects,
         projectsLoading,
         projectsError,
@@ -825,7 +787,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         upvoteForumQuestion,
         registerForEvent,
         toggleTalentDirectoryConsent,
-        submitMembership,
         toast,
         toastMessage: toast?.message ?? null,
         showToast,

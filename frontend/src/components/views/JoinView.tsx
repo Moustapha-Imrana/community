@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 export const JoinView: React.FC = () => {
-  const { submitMembership, setActiveTab } = useApp();
+  const { setActiveTab } = useApp();
   const [submitted, setSubmitted] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -32,24 +32,7 @@ export const JoinView: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const skillsList = formData.skillsInput
-      .split(',')
-      .map(s => s.trim())
-      .filter(Boolean);
-
-    submitMembership({
-      firstName: formData.firstName,
-      lastName: formData.lastName,
-      email: formData.email,
-      phone: formData.phone,
-      city: formData.city,
-      title: formData.customTitle || formData.statusCategory,
-      bio: formData.motivation,
-      skills: skillsList.length > 0 ? skillsList : ['Informatique générale'],
-      isInTalentDirectory: formData.isInTalentDirectory,
-      role: 'member'
-    });
-
+    // TODO(Phase 2): submit this as a pending MembershipRequest for admin review.
     setSubmitted(true);
   };
 
@@ -73,31 +56,29 @@ export const JoinView: React.FC = () => {
           </div>
           <div className="space-y-2">
             <h2 className="text-2xl font-black text-slate-900">
-              Candidature d'Adhésion Transmise !
+              Aucune demande d'adhésion n'a été transmise
             </h2>
             <p className="text-sm text-slate-600 max-w-lg mx-auto">
-              Merci <strong>{formData.firstName}</strong>. Votre dossier a été placé dans la file de validation du comité de coordination de Niamey.
+              Merci <strong>{formData.firstName}</strong>. Les demandes d'adhésion ne sont pas encore enregistrées. Créez un compte pour accéder à la communauté ; vous pourrez envoyer une demande d'adhésion dès que cette fonctionnalité sera disponible.
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-left max-w-md mx-auto space-y-2">
             <div className="font-bold text-slate-900 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-blue-600" />
-              Prochaines étapes de validation :
+              À savoir :
             </div>
-            <ol className="list-decimal list-inside space-y-1.5 text-slate-600">
-              <li>Examen rapide par un administrateur sous 24h.</li>
-              <li>Réception de votre lien privé d'accès au groupe Telegram / WhatsApp.</li>
-              <li>Participation à votre premier atelier mensuel d'accueil.</li>
-            </ol>
+            <p className="text-slate-600">
+              La création d'un compte ne soumet pas de demande d'adhésion. Une demande en attente de validation par un administrateur sera ajoutée ultérieurement.
+            </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
             <button
-              onClick={() => setActiveTab('events')}
+              onClick={() => setActiveTab('register')}
               className="px-6 py-3 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition"
             >
-              Consulter les Prochains Ateliers
+              Créer un compte
             </button>
             <button
               onClick={() => setSubmitted(false)}

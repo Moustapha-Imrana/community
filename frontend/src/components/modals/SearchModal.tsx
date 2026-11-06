@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Search, Calendar, Users, BookOpen, ArrowRight, X } from 'lucide-react';
+import { Search, Calendar, BookOpen, ArrowRight, X } from 'lucide-react';
 
 export const SearchModal: React.FC = () => {
-  const { isSearchOpen, setIsSearchOpen, events, users, projects, trainingResources, setActiveTab } = useApp();
+  const { isSearchOpen, setIsSearchOpen, events, projects, trainingResources, setActiveTab } = useApp();
   const [query, setQuery] = useState('');
 
   // Handle Escape key & keyboard shortcut ⌘K
@@ -26,11 +26,10 @@ export const SearchModal: React.FC = () => {
   const q = query.trim().toLowerCase();
 
   const matchingEvents = q ? events.filter(e => e.title.toLowerCase().includes(q) || e.summary.toLowerCase().includes(q)) : [];
-  const matchingTalents = q ? users.filter(u => u.isInTalentDirectory && (`${u.firstName} ${u.lastName}`.toLowerCase().includes(q) || u.skills.some(s => s.toLowerCase().includes(q)))) : [];
   const matchingProjects = q ? projects.filter(p => p.title.toLowerCase().includes(q) || p.techStack.some(t => t.toLowerCase().includes(q))) : [];
   const matchingGuides = q ? trainingResources.filter(r => r.title.toLowerCase().includes(q) || r.tags.some(t => t.toLowerCase().includes(q))) : [];
 
-  const hasResults = matchingEvents.length > 0 || matchingTalents.length > 0 || matchingProjects.length > 0 || matchingGuides.length > 0;
+  const hasResults = matchingEvents.length > 0 || matchingProjects.length > 0 || matchingGuides.length > 0;
 
   const navigateTo = (tab: string) => {
     setActiveTab(tab);
@@ -97,30 +96,6 @@ export const SearchModal: React.FC = () => {
               ))}
             </div>
           )}
-
-          {matchingTalents.length > 0 && (
-            <div className="space-y-1.5 pt-2">
-              <div className="font-bold text-[10px] uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Talents de l'Annuaire</span>
-              </div>
-              {matchingTalents.map(t => (
-                <button
-                  key={t.id}
-                  onClick={() => navigateTo('talents')}
-                  className="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 flex items-center justify-between border border-transparent hover:border-slate-200 transition"
-                >
-                  <div>
-                    <div className="font-bold text-slate-900">{t.firstName} {t.lastName} ({t.city})</div>
-                    <div className="text-[11px] text-emerald-700">{t.title} • {t.skills.join(', ')}</div>
-                  </div>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                </button>
-              ))}
-            </div>
-          )}
-
-
 
           {matchingGuides.length > 0 && (
             <div className="space-y-1.5 pt-2">
