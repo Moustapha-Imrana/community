@@ -4,6 +4,13 @@ from django.conf import settings
 
 class CommunityEvent(models.Model):
     id_event = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_community_events",
+    )
     title = models.CharField(max_length=255)
     pole_id = models.IntegerField()
     pole_name = models.CharField(max_length=255)
@@ -49,6 +56,12 @@ class EventRegistration(models.Model):
     class Meta:
         ordering = ["-created_at"]
         unique_together = ["event", "email"]  # Évite les inscriptions en double avec le même email
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "user"],
+                name="unique_event_registration_user",
+            )
+        ]
 
     def __str__(self):
         return f"{self.name} - {self.event.title}"

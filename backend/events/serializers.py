@@ -29,19 +29,17 @@ class CommunityEventSerializer(serializers.ModelSerializer):
             "is_featured",
         ]
         extra_kwargs = {
-            "id_event": {"read_only": True}, # Empêche d'exiger l'ID lors de la création puisqu'il est généré automatiquement
+            "id_event": {"read_only": True},
+            "current_attendees": {"read_only": True},
+            "waiting_list_count": {"read_only": True},
         }
 
     def validate(self, attrs):
-        # Validation personnalisée pour s'assurer que current_attendees ne dépasse pas max_attendees
-        max_att = attrs.get("max_attendees")
-        current_att = attrs.get("current_attendees", 0)
-        
-        if max_att is not None and current_att > max_att:
-            raise serializers.ValidationError({
-                "current_attendees": "Le nombre de participants actuels ne peut pas dépasser le maximum autorisé."
-            })
-            
+        max_attendees = attrs.get("max_attendees")
+        if max_attendees is not None and max_attendees < 1:
+            raise serializers.ValidationError(
+                {"max_attendees": "La capacité doit être supérieure à zéro."}
+            )
         return attrs
 
 class EventRegistrationSerializer(serializers.ModelSerializer):
@@ -60,6 +58,14 @@ class EventRegistrationSerializer(serializers.ModelSerializer):
 
         # Vérifier si l'utilisateur est déjà inscrit
         if EventRegistration.objects.filter(event=event, email__iexact=email).exists():
+            raise serializers.ValidationError("Vous êtes déjà inscrit à cet événement.")
+
+        request = self.context.get("request")
+        if (
+            request
+            and request.user.is_authenticated
+            and EventRegistration.objects.filter(event=event, user=request.user).exists()
+        ):
             raise serializers.ValidationError("Vous êtes déjà inscrit à cet événement.")
 
         return attrs

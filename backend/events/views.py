@@ -1,7 +1,22 @@
+from time import sleep
+
+from django.db import IntegrityError, OperationalError, transaction
+from django.db.models import F
 from rest_framework import generics, permissions
+from rest_framework.exceptions import ValidationError
 from .models import CommunityEvent, EventRegistration
 from .serializers import CommunityEventSerializer, EventRegistrationSerializer
 from notifications.models import create_notification
+
+
+class IsEventOwnerOrStaff(permissions.BasePermission):
+    def has_object_permission(self, request, view, event):
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        return bool(
+            request.user
+            and (request.user.is_staff or event.created_by_id == request.user.pk)
+        )
 
 
 class CommunityEventListView(generics.ListAPIView):
@@ -17,12 +32,15 @@ class CommunityEventCreateView(generics.CreateAPIView):
     serializer_class = CommunityEventSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
 
 class CommunityEventDetailView(generics.RetrieveUpdateDestroyAPIView):
     """Détail / modification / suppression d'un événement (PK = id_event)."""
     queryset = CommunityEvent.objects.all()
     serializer_class = CommunityEventSerializer
-    permission_classes = [permissions.IsAuthenticatedOrReadOnly]
+    permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsEventOwnerOrStaff]
     lookup_field = "id_event"
 
 
@@ -33,7 +51,36 @@ class EventRegistrationCreateView(generics.CreateAPIView):
 
     def perform_create(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
-        registration = serializer.save(user=user)
+        event = serializer.validated_data["event"]
+        for attempt in range(5):
+            try:
+                with transaction.atomic():
+                    reserved = CommunityEvent.objects.filter(
+                        pk=event.pk,
+                        current_attendees__lt=F("max_attendees"),
+                    ).update(current_attendees=F("current_attendees") + 1)
+                    if not reserved:
+                        raise ValidationError({"event": "Cet événement est complet."})
+                    registration = serializer.save(user=user)
+                break
+            except OperationalError as error:
+                if "locked" not in str(error).lower() or attempt == 4:
+                    raise
+                sleep(0.01 * (2**attempt))
+            except IntegrityError as error:
+                duplicate = EventRegistration.objects.filter(event_id=event.pk)
+                if user is not None:
+                    duplicate = duplicate.filter(user=user)
+                else:
+                    duplicate = duplicate.filter(
+                        email__iexact=serializer.validated_data["email"]
+                    )
+                if duplicate.exists():
+                    raise ValidationError(
+                        "Vous êtes déjà inscrit à cet événement."
+                    ) from error
+                raise
+
         if user is not None:
             create_notification(
                 user=user,
@@ -41,10 +88,6 @@ class EventRegistrationCreateView(generics.CreateAPIView):
                 message=f"Votre inscription à « {registration.event.title} » a été enregistrée.",
                 target_tab="events",
             )
-
-        event = registration.event
-        event.current_attendees += 1
-        event.save(update_fields=["current_attendees"])
 
 
 class MyEventRegistrationsListView(generics.ListAPIView):
