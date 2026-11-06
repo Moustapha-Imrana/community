@@ -6,6 +6,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from users.github_auth import GithubLoginView
 from users.google_auth import GoogleLoginView
+from users.membership_views import MembershipRequestCreateView
 from users.views import (
     ChangePasswordView,
     LoginView,
@@ -156,6 +157,11 @@ urlpatterns = [
     ),
 
     # --- Auth & Profil ---
+    path(
+        "membership/requests/",
+        MembershipRequestCreateView.as_view(),
+        name="membership-request-create",
+    ),
     path("auth/register/", RegisterView.as_view(), name="api_register"),
     path("auth/login/", LoginView.as_view(), name="api_login"),
     path("auth/logout/", LogoutView.as_view(), name="api_logout"),

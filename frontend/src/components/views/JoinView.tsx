@@ -8,10 +8,13 @@ import {
   Heart,
   MessageSquare
 } from 'lucide-react';
+import { membershipService } from '../../services/membershipService';
 
 export const JoinView: React.FC = () => {
   const { setActiveTab } = useApp();
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     firstName: '',
@@ -30,10 +33,36 @@ export const JoinView: React.FC = () => {
 
   const availableSkills = ['Python', 'React', 'TypeScript', 'Flutter', 'Linux', 'Docker', 'PostgreSQL', 'UI/UX Design', 'Réseaux & Télécoms', 'Cybersécurité'];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO(Phase 2): submit this as a pending MembershipRequest for admin review.
-    setSubmitted(true);
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      const response = await membershipService.submitRequest({
+        first_name: formData.firstName,
+        last_name: formData.lastName,
+        email: formData.email,
+        phone: formData.phone,
+        city: formData.city,
+        status_category: formData.statusCategory,
+        title: formData.customTitle,
+        skills: formData.skillsInput,
+        availability: formData.availability,
+        motivation: formData.motivation,
+        talent_directory_consent: formData.isInTalentDirectory,
+        accepts_charter: formData.acceptsCharter,
+      });
+      if (response.code !== 201) {
+        throw new Error(response.message || "Impossible d'envoyer la demande.");
+      }
+      setSubmitted(true);
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Une erreur inattendue est survenue."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -56,10 +85,10 @@ export const JoinView: React.FC = () => {
           </div>
           <div className="space-y-2">
             <h2 className="text-2xl font-black text-slate-900">
-              Aucune demande d'adhésion n'a été transmise
+              Votre demande d'adhésion a été transmise
             </h2>
             <p className="text-sm text-slate-600 max-w-lg mx-auto">
-              Merci <strong>{formData.firstName}</strong>. Les demandes d'adhésion ne sont pas encore enregistrées. Créez un compte pour accéder à la communauté ; vous pourrez envoyer une demande d'adhésion dès que cette fonctionnalité sera disponible.
+              Merci <strong>{formData.firstName}</strong>. Votre demande est enregistrée et sera examinée par l'équipe de La Cellule.
             </p>
           </div>
 
@@ -69,7 +98,7 @@ export const JoinView: React.FC = () => {
               À savoir :
             </div>
             <p className="text-slate-600">
-              La création d'un compte ne soumet pas de demande d'adhésion. Une demande en attente de validation par un administrateur sera ajoutée ultérieurement.
+              Votre demande est en attente de validation. La création d'un compte reste une démarche distincte.
             </p>
           </div>
 
@@ -81,7 +110,10 @@ export const JoinView: React.FC = () => {
               Créer un compte
             </button>
             <button
-              onClick={() => setSubmitted(false)}
+              onClick={() => {
+                setSubmitted(false);
+                setSubmitError(null);
+              }}
               className="px-6 py-3 rounded-xl font-bold text-xs bg-slate-100 text-slate-800 hover:bg-slate-200 transition"
             >
               Soumettre une autre adhésion
@@ -304,12 +336,20 @@ export const JoinView: React.FC = () => {
               </label>
             </div>
 
+            {submitError && (
+              <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
+                {submitError}
+              </p>
+            )}
+
             <button
               type="submit"
-              className="w-full py-3.5 rounded-2xl font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center justify-center gap-2 transition"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
+              className="w-full py-3.5 rounded-2xl font-bold bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed text-white shadow-xs flex items-center justify-center gap-2 transition"
             >
               <Send className="w-4 h-4" />
-              <span>Soumettre ma Demande d'Adhésion</span>
+              <span>{isSubmitting ? 'Envoi en cours...' : "Soumettre ma Demande d'Adhésion"}</span>
             </button>
           </form>
 

@@ -21,6 +21,7 @@ const PUBLIC_ENDPOINTS = [
   '/auth/github/',
   '/auth/password-reset/',
   '/auth/token/',
+  '/membership/requests/',
   '/partners/',
   '/news/',
   '/trainings/',

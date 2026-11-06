@@ -169,6 +169,7 @@ REST_FRAMEWORK = {
         'password_reset': '5/hour',
         'talent_contact': '5/hour',
         'partner_proposal': '5/hour',
+        'membership_request': '5/hour',
     },
     'DEFAULT_RENDERER_CLASSES': [
         'api.renderers.StandardJSONRenderer',
