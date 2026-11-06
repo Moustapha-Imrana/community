@@ -3,4 +3,5 @@
 pytest>=8.3,<9
 pytest-django>=4.11,<5
 pytest-cov>=6,<8
+factory-boy>=3.3,<4
 django-storages[s3]>=1.14,<2
