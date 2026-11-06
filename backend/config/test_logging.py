@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from .settings import _cache_configuration
+from .settings import _cache_configuration, _security_configuration
 
 
 class ApiLoggingConfigurationTests(SimpleTestCase):
@@ -52,3 +52,27 @@ class CacheConfigurationTests(SimpleTestCase):
             caches["default"]["BACKEND"],
             "django.core.cache.backends.locmem.LocMemCache",
         )
+
+
+class ProductionSecurityConfigurationTests(SimpleTestCase):
+    def test_production_defaults_enable_https_and_secure_cookies(self):
+        security = _security_configuration(False, {})
+
+        self.assertTrue(security["SECURE_SSL_REDIRECT"])
+        self.assertGreaterEqual(security["SECURE_HSTS_SECONDS"], 31536000)
+        self.assertTrue(security["SECURE_HSTS_INCLUDE_SUBDOMAINS"])
+        self.assertTrue(security["SECURE_HSTS_PRELOAD"])
+        self.assertTrue(security["SESSION_COOKIE_SECURE"])
+        self.assertTrue(security["CSRF_COOKIE_SECURE"])
+        self.assertEqual(
+            security["SECURE_PROXY_SSL_HEADER"],
+            ("HTTP_X_FORWARDED_PROTO", "https"),
+        )
+
+    def test_debug_defaults_do_not_force_https_or_secure_cookies(self):
+        security = _security_configuration(True, {})
+
+        self.assertFalse(security["SECURE_SSL_REDIRECT"])
+        self.assertEqual(security["SECURE_HSTS_SECONDS"], 0)
+        self.assertFalse(security["SESSION_COOKIE_SECURE"])
+        self.assertFalse(security["CSRF_COOKIE_SECURE"])

@@ -64,12 +64,45 @@ def _cache_configuration(redis_url, cache_backend, debug):
     )
 
 
+def _security_configuration(debug, environ):
+    def enabled(name, default):
+        return str(environ.get(name, default)).lower() in {'true', '1', 'yes'}
+
+    return {
+        'SECURE_SSL_REDIRECT': enabled('DJANGO_SECURE_SSL_REDIRECT', not debug),
+        'SECURE_HSTS_SECONDS': int(
+            environ.get('DJANGO_SECURE_HSTS_SECONDS', 0 if debug else 31536000)
+        ),
+        'SECURE_HSTS_INCLUDE_SUBDOMAINS': enabled(
+            'DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', not debug
+        ),
+        'SECURE_HSTS_PRELOAD': enabled('DJANGO_SECURE_HSTS_PRELOAD', not debug),
+        'SESSION_COOKIE_SECURE': enabled('DJANGO_SESSION_COOKIE_SECURE', not debug),
+        'CSRF_COOKIE_SECURE': enabled('DJANGO_CSRF_COOKIE_SECURE', not debug),
+        'SECURE_PROXY_SSL_HEADER': (
+            ('HTTP_X_FORWARDED_PROTO', 'https')
+            if enabled('DJANGO_TRUST_X_FORWARDED_PROTO', not debug)
+            else None
+        ),
+    }
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Désactivé par défaut : en local, mettez DJANGO_DEBUG=True dans le fichier .env.
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() in {'true', '1', 'yes'}
+_SECURITY_SETTINGS = _security_configuration(DEBUG, os.environ)
+SECURE_SSL_REDIRECT = _SECURITY_SETTINGS['SECURE_SSL_REDIRECT']
+SECURE_HSTS_SECONDS = _SECURITY_SETTINGS['SECURE_HSTS_SECONDS']
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _SECURITY_SETTINGS[
+    'SECURE_HSTS_INCLUDE_SUBDOMAINS'
+]
+SECURE_HSTS_PRELOAD = _SECURITY_SETTINGS['SECURE_HSTS_PRELOAD']
+SESSION_COOKIE_SECURE = _SECURITY_SETTINGS['SESSION_COOKIE_SECURE']
+CSRF_COOKIE_SECURE = _SECURITY_SETTINGS['CSRF_COOKIE_SECURE']
+SECURE_PROXY_SSL_HEADER = _SECURITY_SETTINGS['SECURE_PROXY_SSL_HEADER']
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get(

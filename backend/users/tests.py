@@ -68,6 +68,7 @@ class ApiThrottleConfigurationTests(APITestCase):
                         status.HTTP_429_TOO_MANY_REQUESTS,
                     )
 
+
     def test_anonymous_requests_to_unscoped_endpoints_are_throttled(self):
         cache.clear()
         rates = {**AnonRateThrottle.THROTTLE_RATES, "anon": "1/min"}
@@ -115,6 +116,27 @@ class ApiThrottleConfigurationTests(APITestCase):
 
         self.assertEqual(first_response.status_code, status.HTTP_200_OK)
         self.assertEqual(second_response.status_code, status.HTTP_429_TOO_MANY_REQUESTS)
+
+
+class SensitiveRequestLoggingTests(APITestCase):
+    def test_login_logs_exclude_email_password_and_authorization_token(self):
+        email = "log-private@example.com"
+        password = "request-body-password-should-not-be-logged"
+        token = "authorization-token-should-not-be-logged"
+
+        with self.assertLogs("django.request", level="WARNING") as captured:
+            response = self.client.post(
+                reverse("api_login"),
+                {"email": email, "password": password},
+                format="json",
+                HTTP_AUTHORIZATION=f"Bearer {token}",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        log_output = "\n".join(record.getMessage() for record in captured.records)
+        self.assertNotIn(email, log_output)
+        self.assertNotIn(password, log_output)
+        self.assertNotIn(token, log_output)
 
 
 @override_settings(
