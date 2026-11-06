@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 from pathlib import Path
 
@@ -50,16 +51,33 @@ class UserSerializer(EmailValidationMixin, serializers.ModelSerializer):
             raise serializers.ValidationError("L’avatar ne peut pas dépasser 2 Mo.")
 
         supported_types = {
-            ".jpg": "image/jpeg",
-            ".jpeg": "image/jpeg",
-            ".png": "image/png",
-            ".webp": "image/webp",
+            ".jpg": ("image/jpeg", "JPEG"),
+            ".jpeg": ("image/jpeg", "JPEG"),
+            ".png": ("image/png", "PNG"),
+            ".webp": ("image/webp", "WEBP"),
         }
         extension = Path(value.name).suffix.lower()
-        if supported_types.get(extension) != getattr(value, "content_type", None):
+        expected_type = supported_types.get(extension)
+        if expected_type is None or expected_type[0] != getattr(value, "content_type", None):
             raise serializers.ValidationError(
                 "L’extension et le type MIME de l’avatar doivent correspondre "
                 "(JPEG, PNG ou WebP)."
+            )
+        try:
+            with Image.open(value) as image:
+                actual_format = image.format
+                image.verify()
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+            raise serializers.ValidationError(
+                "Le contenu de l’avatar n’est pas une image valide."
+            ) from exc
+        finally:
+            value.seek(0)
+
+        if actual_format != expected_type[1]:
+            raise serializers.ValidationError(
+                "Le format réel de l’avatar ne correspond pas à son extension "
+                "et à son type MIME."
             )
         return value
 
