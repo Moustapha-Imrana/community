@@ -277,6 +277,74 @@ Google et GitHub ne sont pas requis pour démarrer les applications. Pour active
 
 Ouvrez l'application avec `localhost` si les URL OAuth ont été configurées avec `localhost` : le nom d'hôte doit correspondre. Ne mettez jamais un secret OAuth dans une variable `VITE_*`, car ces variables sont intégrées au code frontend rendu public.
 
+## Sécurité et opérations backend
+
+### Throttling, cache et reverse proxy
+
+Nginx transmet `X-Forwarded-For` au backend. `REST_FRAMEWORK_NUM_PROXIES` doit correspondre au nombre de proxies de confiance qui ajoutent cette chaîne : `1` pour le Nginx de Compose. Pour un `runserver` local directement exposé au navigateur, mettez `0` afin de ne pas faire confiance à un en-tête fourni par le client.
+
+Le cache des throttles est choisi dans cet ordre :
+
+1. Si `REDIS_URL` est défini, le backend utilise le cache Redis partagé.
+2. Sinon `CACHE_BACKEND=database` utilise `DatabaseCache`, avec la table `django_cache`.
+3. Sans sélection explicite, le backend utilise `LocMemCache` en mode debug et `DatabaseCache` hors debug.
+
+Après avoir préparé la base, créez une fois la table de cache si `DatabaseCache` est utilisé :
+
+```sh
+cd backend
+python manage.py createcachetable django_cache
+```
+
+Cette table doit exister avant de servir des requêtes ou de démarrer plusieurs processus backend. `LocMemCache` est réservé au développement ou aux tests isolés, car il n'est pas partagé entre processus.
+
+### Nettoyage des refresh tokens expirés
+
+Les tokens invalidés restent dans les tables de blacklist jusqu'au nettoyage. Exécutez quotidiennement la commande suivante avec le même environnement que le backend :
+
+```sh
+cd /chemin/vers/community/backend
+/chemin/vers/venv/bin/python manage.py flushexpiredtokens
+```
+
+Planifiez-la avec cron ou un ordonnanceur (par exemple tous les jours à 03:00) et surveillez son code de sortie. Elle ne révoque pas les tokens encore valides.
+
+### Paramètres HTTPS de production
+
+Avec `DJANGO_DEBUG=False`, une `DJANGO_SECRET_KEY` explicite est obligatoire. Par défaut, le backend active `SECURE_SSL_REDIRECT`, HSTS (un an, sous-domaines et preload), `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE` et `SECURE_PROXY_SSL_HEADER` (`X-Forwarded-Proto: https`). Les variables `DJANGO_SECURE_SSL_REDIRECT`, `DJANGO_SECURE_HSTS_SECONDS`, `DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS`, `DJANGO_SECURE_HSTS_PRELOAD`, `DJANGO_SESSION_COOKIE_SECURE`, `DJANGO_CSRF_COOKIE_SECURE` et `DJANGO_TRUST_X_FORWARDED_PROTO` permettent d'ajuster ces valeurs selon le proxy TLS. Ne faites confiance à `X-Forwarded-Proto` que derrière un proxy que vous contrôlez.
+
+Le Nginx fourni écoute actuellement en HTTP sur le port 80. En production, terminez TLS sur un proxy contrôlé et configurez le chemin de proxy pour préserver correctement le protocole HTTPS jusqu'à Django. Pour un smoke test Compose local sans TLS, définissez temporairement `DJANGO_SECURE_SSL_REDIRECT=False` dans `backend/.env`; ne reprenez pas ce réglage en production.
+
+### Migration des données SQLite vers PostgreSQL
+
+Cette procédure ne doit être lancée qu'après planification d'une fenêtre de maintenance et sauvegarde vérifiée de SQLite **et** de `media/`. Elle copie les données via un fixture Django; elle ne supprime ni ne modifie la base SQLite source.
+
+1. Arrêtez les écritures et sauvegardez la base et les médias vers un emplacement sécurisé hors dépôt.
+2. Exportez les données depuis SQLite en UTF-8. Remplacez le chemin de base et celui du fichier de sortie par vos chemins :
+
+   ```sh
+   cd backend
+   DATABASE_URL=sqlite:////chemin/absolu/vers/community/backend/db.sqlite3 \
+     PYTHONIOENCODING=utf-8 python manage.py dumpdata \
+     --natural-foreign --natural-primary \
+     --exclude contenttypes --exclude auth.permission --indent 2 \
+     > /chemin/securise/community-data.json
+   ```
+
+3. Préparez le schéma PostgreSQL vide en appliquant toutes les migrations, puis chargez le fixture UTF-8 :
+
+   ```sh
+   DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/DB' \
+     python manage.py migrate --noinput
+   DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/DB' \
+     PYTHONIOENCODING=utf-8 python manage.py loaddata \
+     /chemin/securise/community-data.json
+   ```
+
+4. Vérifiez les comptes, les relations, les volumes de données, les fichiers de `media/`, puis lancez `python manage.py check` et les tests avant de rouvrir les écritures. Gardez le fixture et les sauvegardes hors dépôt et supprimez-les selon votre politique de conservation.
+
+`events.created_by` est nullable : la migration ajoute ce champ sans attribuer rétroactivement les événements historiques à un membre. Les événements existants sans propriétaire doivent être examinés et, si nécessaire, attribués explicitement avant d'activer les modifications par propriétaire.
+
 ## Tests et vérifications
 
 Depuis `backend/`, avec l'environnement virtuel activé :
