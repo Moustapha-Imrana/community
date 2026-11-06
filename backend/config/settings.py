@@ -25,6 +25,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
 
 
+def _environment_list(name, default=''):
+    return [
+        value.strip()
+        for value in os.environ.get(name, default).split(',')
+        if value.strip()
+    ]
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
@@ -43,14 +51,10 @@ if not SECRET_KEY:
         "(en local, ajoutez DJANGO_DEBUG=True dans le fichier .env)."
     )
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get(
-        'DJANGO_ALLOWED_HOSTS',
-        'localhost,127.0.0.1',
-    ).split(',')
-    if host.strip()
-]
+ALLOWED_HOSTS = _environment_list(
+    'DJANGO_ALLOWED_HOSTS',
+    'localhost,127.0.0.1',
+)
 
 
 # Application definition
@@ -234,7 +238,8 @@ RESEND_FROM_EMAIL = "La Cellule <onboarding@resend.dev>"  # doit être un domain
 # CORS : origines autorisées à appeler l'API depuis le navigateur.
 # CORS_ALLOW_CREDENTIALS est inutile ici : l'authentification passe par
 # l'en-tête Authorization (JWT), pas par des cookies.
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
+CORS_ALLOWED_ORIGINS = _environment_list(
+    'CORS_ALLOWED_ORIGINS',
+    'http://localhost:3000,http://127.0.0.1:3000',
+)
+CSRF_TRUSTED_ORIGINS = _environment_list('CSRF_TRUSTED_ORIGINS')
