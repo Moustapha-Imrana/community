@@ -1,5 +1,5 @@
 import { ApiResponse, apiClient } from '../lib/apiClient';
-import { TrainingPathStep, TrainingResource } from '../data/models';
+import { TrainingPathStep, TrainingResource } from '../types';
 
 interface TrainingResourceResponse {
   id: string;

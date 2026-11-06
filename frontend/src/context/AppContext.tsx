@@ -15,7 +15,6 @@ import { trainingService } from '../services/trainingService';
 import { eventService, CommunityEvent as ApiCommunityEvent, MyEventRegistration } from '../services/eventService';
 import { projectService, CommunityProject as ApiCommunityProject } from '../services/projectService';
 import { CommunityNotification, notificationService } from '../services/notificationService';
-import { INITIAL_USERS } from '../data/mockData';
 import {
   CertificateData,
   CommunityEvent,
@@ -24,7 +23,7 @@ import {
   TrainingPathStep,
   UserProfile,
   WorkshopPollOption,
-} from '../data/models';
+} from '../types';
 
 type Tab =
   | 'landing'
@@ -169,7 +168,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [events, setEvents] = useState<CommunityEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [eventsError, setEventsError] = useState<string | null>(null);
-  const [users, setUsers] = useState(INITIAL_USERS);
+  const [users, setUsers] = useState<UserProfile[]>([]);
   const [projects, setProjects] = useState<ApiCommunityProject[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState<string | null>(null);
@@ -745,13 +744,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const toggleTalentDirectoryConsent = (enabled: boolean) => {
     setTalentDirectoryConsent(enabled);
-    setUsers((current) =>
-      current.map((profile) =>
-        profile.id === currentUser.id
-          ? { ...profile, isInTalentDirectory: enabled }
-          : profile
-      )
-    );
+    // TODO(Phase 2): persist this consent on the user profile through the API.
   };
 
   const submitMembership: AppContextType['submitMembership'] = (profile) => {

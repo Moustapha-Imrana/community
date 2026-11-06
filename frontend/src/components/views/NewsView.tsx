@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { NewsArticle } from '../../data/models';
+import { NewsArticle } from '../../types';
 import { newsService } from '../../services/newsService';
 import {
   User,

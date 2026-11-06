@@ -1,5 +1,5 @@
 import { ApiResponse, apiClient } from '../lib/apiClient';
-import { Partner } from '../data/models';
+import { Partner } from '../types';
 
 export interface PartnerProposalPayload {
   organization: string;

@@ -1,5 +1,5 @@
 import { ApiResponse, apiClient } from '../lib/apiClient';
-import { ForumAnswer, ForumQuestion } from '../data/models';
+import { ForumAnswer, ForumQuestion } from '../types';
 
 interface ForumQuestionResponse {
   id: string;

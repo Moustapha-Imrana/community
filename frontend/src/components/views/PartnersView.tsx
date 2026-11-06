@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Partner } from '../../data/models';
+import { Partner } from '../../types';
 import { partnerService } from '../../services/partnerService';
 import {
   Loader2,

@@ -1,5 +1,5 @@
 import { ApiResponse, apiClient } from '../lib/apiClient';
-import { WorkshopPollOption } from '../data/models';
+import { WorkshopPollOption } from '../types';
 
 interface WorkshopPollOptionResponse {
   id: string;
