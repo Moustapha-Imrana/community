@@ -19,7 +19,14 @@ class UserFactory(DjangoModelFactory):
 
     username = factory.Sequence(lambda n: f"member-{n}")
     email = factory.Sequence(lambda n: f"member-{n}@example.com")
-    password = factory.PostGenerationMethodCall("set_password", "test-password")
+
+    @classmethod
+    def _create(cls, model_class, *args, **kwargs):
+        password = kwargs.pop("password", "test-password")
+        user = super()._create(model_class, *args, **kwargs)
+        user.set_password(password)
+        user.save(update_fields=["password"])
+        return user
 
 
 class CommunityEventFactory(DjangoModelFactory):
