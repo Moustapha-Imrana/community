@@ -20,6 +20,7 @@ PROFILE_FIELDS = [
     "skills",
     "avatar",
     "is_mentor",
+    "talent_directory_consent",
 ]
 
 

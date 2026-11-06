@@ -14,6 +14,7 @@ export interface UpdateProfilePayload {
   website?: string;
   skills?: string;
   is_mentor?: boolean;
+  talent_directory_consent?: boolean;
 }
 
 export interface ChangePasswordPayload {

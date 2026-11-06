@@ -67,6 +67,12 @@ class User(AbstractUser):
       verbose_name="Disponible pour être mentor",
       help_text="Indique si vous souhaitez accompagner d'autres membres.",
   )
+  talent_directory_consent = models.BooleanField(
+      default=False,
+      db_index=True,
+      verbose_name="Consentement à l'annuaire des talents",
+      help_text="Autorise l'affichage du profil dans l'annuaire des talents.",
+  )
 
   def save(self, *args, **kwargs):
     # Normalisation : évite les doublons "A@x.com" / "a@x.com".

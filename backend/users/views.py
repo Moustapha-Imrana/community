@@ -166,7 +166,10 @@ class TalentDirectoryView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return User.objects.filter(is_active=True).order_by("first_name", "last_name")
+        return User.objects.filter(
+            is_active=True,
+            talent_directory_consent=True,
+        ).order_by("first_name", "last_name")
 
 
 class TalentContactView(APIView):

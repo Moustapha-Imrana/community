@@ -25,8 +25,15 @@ import {
 } from 'lucide-react';
 
 export const MemberSpaceView: React.FC = () => {
-  const { currentUser, user, showToast, refreshProfile, loginWithTokens, logout } =
-    useApp();
+  const {
+    currentUser,
+    user,
+    showToast,
+    refreshProfile,
+    loginWithTokens,
+    logout,
+    toggleTalentDirectoryConsent,
+  } = useApp();
 
   const [form, setForm] = useState({
     first_name: user?.first_name || '',
@@ -44,6 +51,8 @@ export const MemberSpaceView: React.FC = () => {
   });
 
   const [saving, setSaving] = useState(false);
+  const [consentSaving, setConsentSaving] = useState(false);
+  const [consentOverride, setConsentOverride] = useState<boolean | null>(null);
   const [avatarLoading, setAvatarLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -125,6 +134,31 @@ export const MemberSpaceView: React.FC = () => {
       showToast('Impossible de contacter le serveur.', 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTalentDirectoryConsentChange = async (enabled: boolean) => {
+    setConsentOverride(enabled);
+    setConsentSaving(true);
+    try {
+      await toggleTalentDirectoryConsent(enabled);
+      showToast(
+        enabled
+          ? 'Votre profil est publié dans l’annuaire des talents.'
+          : 'Votre profil a été retiré de l’annuaire des talents.',
+        'success'
+      );
+    } catch (error) {
+      setConsentOverride(null);
+      showToast(
+        error instanceof Error
+          ? error.message
+          : 'Impossible de mettre à jour le consentement.',
+        'error'
+      );
+    } finally {
+      setConsentSaving(false);
+      setConsentOverride(null);
     }
   };
 
@@ -544,6 +578,23 @@ export const MemberSpaceView: React.FC = () => {
                 />
                 <span className="text-sm text-slate-700">
                   Disponible pour être mentor / nouvelles opportunités
+                </span>
+              </label>
+              <label className="flex items-start gap-2.5 cursor-pointer border-t border-slate-100 pt-4">
+                <input
+                  type="checkbox"
+                  checked={consentOverride ?? currentUser.isInTalentDirectory}
+                  onChange={(event) =>
+                    void handleTalentDirectoryConsentChange(event.target.checked)
+                  }
+                  disabled={consentSaving}
+                  className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4"
+                />
+                <span className="text-sm text-slate-700">
+                  Afficher mon profil dans l’annuaire des talents
+                  <span className="block text-xs text-slate-500">
+                    Votre e-mail et votre téléphone restent privés.
+                  </span>
                 </span>
               </label>
             </div>

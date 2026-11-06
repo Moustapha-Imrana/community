@@ -65,6 +65,7 @@ class TalentDirectoryTests(APITestCase):
             city="Niamey",
             bio="Développeuse",
             skills="Python, Django",
+            talent_directory_consent=True,
         )
         self.url = reverse("api_talent_directory")
 
@@ -86,6 +87,54 @@ class TalentDirectoryTests(APITestCase):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_directory_only_returns_profiles_with_persisted_consent(self):
+        other_user = get_user_model().objects.create_user(
+            username="other-member",
+            email="other-member@example.com",
+            first_name="Moussa",
+            last_name="Ali",
+        )
+        self.client.force_authenticate(user=self.user)
+
+        consent_response = self.client.patch(
+            reverse("api_profile"),
+            {"talent_directory_consent": True},
+            format="json",
+        )
+        directory_response = self.client.get(self.url)
+
+        self.assertEqual(consent_response.status_code, status.HTTP_200_OK)
+        self.assertTrue(consent_response.data["talent_directory_consent"])
+        self.assertEqual(directory_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [profile["id"] for profile in directory_response.data],
+            [str(self.user.id)],
+        )
+        self.assertNotIn(
+            str(other_user.id),
+            [profile["id"] for profile in directory_response.data],
+        )
+
+    def test_revoking_consent_removes_profile_from_directory(self):
+        self.client.force_authenticate(user=self.user)
+        self.client.patch(
+            reverse("api_profile"),
+            {"talent_directory_consent": True},
+            format="json",
+        )
+
+        response = self.client.patch(
+            reverse("api_profile"),
+            {"talent_directory_consent": False},
+            format="json",
+        )
+        directory_response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(response.data["talent_directory_consent"])
+        self.assertEqual(directory_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(directory_response.data, [])
 
 
 @override_settings(RESEND_API_KEY="test-key")

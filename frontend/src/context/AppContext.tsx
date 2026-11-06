@@ -97,7 +97,7 @@ interface AppContextType {
     eventId: string,
     details: { name: string; email: string; phone: string }
   ) => Promise<void>;
-  toggleTalentDirectoryConsent: (enabled: boolean) => void;
+  toggleTalentDirectoryConsent: (enabled: boolean) => Promise<void>;
   // Toast
   toast: Toast | null;
   toastMessage: string | null;
@@ -176,10 +176,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [certificateModalData, setCertificateModalData] =
     useState<CertificateData | null>(null);
-  const [talentDirectoryConsent, setTalentDirectoryConsent] = useState<boolean | null>(
-    null
-  );
-
   useEffect(() => {
     sessionStorage.setItem('active_tab', activeTab);
   }, [activeTab]);
@@ -313,7 +309,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     linkedinUrl: user?.linkedin_url,
     role: user?.is_mentor ? 'mentor' : 'member',
     status: 'active',
-    isInTalentDirectory: talentDirectoryConsent ?? true,
+    isInTalentDirectory: user?.talent_directory_consent ?? false,
     joinedAt: '',
     avatarUrl: user?.avatar || undefined,
     completedSteps: {
@@ -724,9 +720,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
   };
 
-  const toggleTalentDirectoryConsent = (enabled: boolean) => {
-    setTalentDirectoryConsent(enabled);
-    // TODO(Phase 2): persist this consent on the user profile through the API.
+  const toggleTalentDirectoryConsent = async (enabled: boolean): Promise<void> => {
+    const response = await authService.updateProfile({
+      talent_directory_consent: enabled,
+    });
+    if (response.code !== 200 || !response.data) {
+      throw new Error(
+        response.message || 'Impossible de mettre à jour le consentement à l’annuaire.'
+      );
+    }
+    setUser(response.data);
+    localStorage.setItem('user', JSON.stringify(response.data));
   };
 
   const showToast = (

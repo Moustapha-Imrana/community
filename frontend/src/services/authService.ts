@@ -24,6 +24,7 @@ export interface User {
   skills: string;
   avatar: string | null;
   is_mentor: boolean;
+  talent_directory_consent: boolean;
 }
 
 export interface TalentDirectoryUser {
