@@ -2,8 +2,9 @@ from time import sleep
 
 from django.db import IntegrityError, OperationalError, transaction
 from django.db.models import F
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
 from .models import CommunityEvent, EventRegistration
 from .serializers import CommunityEventSerializer, EventRegistrationSerializer
 from notifications.models import create_notification
@@ -48,6 +49,26 @@ class EventRegistrationCreateView(generics.CreateAPIView):
     """Inscription à un événement (connecté ou invité)."""
     serializer_class = EventRegistrationSerializer
     permission_classes = [permissions.AllowAny]
+
+    def create(self, request, *args, **kwargs):
+        for attempt in range(5):
+            serializer = self.get_serializer(data=request.data)
+            try:
+                serializer.is_valid(raise_exception=True)
+            except OperationalError as error:
+                if "locked" not in str(error).lower() or attempt == 4:
+                    raise
+                sleep(0.01 * (2**attempt))
+            else:
+                break
+
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED,
+            headers=headers,
+        )
 
     def perform_create(self, serializer):
         user = self.request.user if self.request.user.is_authenticated else None
