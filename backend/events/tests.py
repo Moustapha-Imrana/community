@@ -103,6 +103,20 @@ class CommunityEventApiTests(APITestCase):
         self.assertEqual(response.data["count"], 106)
         self.assertEqual(len(response.data["results"]), 100)
 
+    def test_event_list_exposes_next_page_when_results_exceed_page_size(self):
+        for index in range(25):
+            self.create_event(title=f"Événement paginé {index}")
+
+        first_page = self.client.get(self.events_url)
+        second_page = self.client.get(self.events_url, {"page": 2})
+
+        self.assertEqual(first_page.status_code, status.HTTP_200_OK)
+        self.assertEqual(first_page.data["count"], 26)
+        self.assertEqual(len(first_page.data["results"]), 25)
+        self.assertIsNotNone(first_page.data["next"])
+        self.assertEqual(second_page.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(second_page.data["results"]), 1)
+
     def test_anonymous_user_can_read_event_detail(self):
         response = self.client.get(
             reverse("event-detail", kwargs={"id_event": self.event.pk})

@@ -319,6 +319,41 @@ class TalentDirectoryTests(APITestCase):
         self.assertEqual(directory_response.status_code, status.HTTP_200_OK)
         self.assertEqual(directory_response.data["results"], [])
 
+    def test_directory_exposes_next_page_for_consented_profiles(self):
+        user_model = get_user_model()
+        for index in range(25):
+            user_model.objects.create_user(
+                username=f"directory-member-{index}",
+                email=f"directory-member-{index}@example.com",
+                first_name=f"Member {index:02}",
+                talent_directory_consent=True,
+            )
+        user_model.objects.create_user(
+            username="directory-no-consent",
+            email="directory-no-consent@example.com",
+            first_name="Hidden member",
+            talent_directory_consent=False,
+        )
+        self.client.force_authenticate(user=self.user)
+
+        first_page = self.client.get(self.url)
+        second_page = self.client.get(self.url, {"page": 2})
+
+        self.assertEqual(first_page.status_code, status.HTTP_200_OK)
+        self.assertEqual(first_page.data["count"], 26)
+        self.assertEqual(len(first_page.data["results"]), 25)
+        self.assertIsNotNone(first_page.data["next"])
+        self.assertEqual(second_page.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(second_page.data["results"]), 1)
+        self.assertTrue(
+            all(
+                profile["id"] != str(
+                    user_model.objects.get(username="directory-no-consent").pk
+                )
+                for profile in first_page.data["results"] + second_page.data["results"]
+            )
+        )
+
 
 @override_settings(RESEND_API_KEY="test-key")
 class TalentContactTests(APITestCase):
