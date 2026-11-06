@@ -227,6 +227,7 @@ Adresses par défaut :
 - Application : <http://localhost:3000/>
 - Administration Django : <http://localhost:8000/admin/>
 - Documentation API : <http://localhost:8000/api/v1/swagger/>
+- Santé du backend : <http://localhost:8000/api/health/>
 
 Le conteneur ne crée pas de compte administrateur et ne charge pas automatiquement les données de démonstration. Dans un autre terminal, à la racine du dépôt, exécutez au besoin :
 
