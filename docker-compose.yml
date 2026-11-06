@@ -10,6 +10,7 @@ services:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
       - sqlite_data:/data
+      - media_data:/app/media
     healthcheck:
       test:
         - CMD
@@ -29,6 +30,8 @@ services:
       - backend
     ports:
       - "${FRONTEND_PORT:-3000}:80"
+    volumes:
+      - media_data:/usr/share/nginx/html/media:ro
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/"]
       interval: 30s
@@ -39,3 +42,4 @@ services:
 
 volumes:
   sqlite_data:
+  media_data:

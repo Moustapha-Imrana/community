@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
+from pathlib import Path
 
 User = get_user_model()
 
@@ -39,6 +40,26 @@ class EmailValidationMixin:
 
 class UserSerializer(EmailValidationMixin, serializers.ModelSerializer):
     """Lecture et mise à jour du profil (aucun mot de passe ici)."""
+
+    def validate_avatar(self, value):
+        if value is None:
+            return value
+        if value.size > 2 * 1024 * 1024:
+            raise serializers.ValidationError("L’avatar ne peut pas dépasser 2 Mo.")
+
+        supported_types = {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
+        }
+        extension = Path(value.name).suffix.lower()
+        if supported_types.get(extension) != getattr(value, "content_type", None):
+            raise serializers.ValidationError(
+                "L’extension et le type MIME de l’avatar doivent correspondre "
+                "(JPEG, PNG ou WebP)."
+            )
+        return value
 
     class Meta:
         model = User

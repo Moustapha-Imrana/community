@@ -9,8 +9,8 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 RUN groupadd --system app && useradd --system --gid app --no-create-home --home-dir /app app \
-    && mkdir -p /data /app/staticfiles \
-    && chown -R app:app /data /app
+    && mkdir -p /data /app/staticfiles /app/media \
+    && chown -R app:app /data /app/staticfiles /app/media
 
 COPY --chown=app:app . .
 
