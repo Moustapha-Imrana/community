@@ -34,6 +34,36 @@ def _environment_list(name, default=''):
     ]
 
 
+def _cache_configuration(redis_url, cache_backend, debug):
+    if redis_url:
+        return {
+            'default': {
+                'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+                'LOCATION': redis_url,
+            }
+        }
+
+    backend = cache_backend or ('locmem' if debug else 'database')
+    if backend == 'database':
+        return {
+            'default': {
+                'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+                'LOCATION': 'django_cache',
+            }
+        }
+    if backend == 'locmem' and debug:
+        return {
+            'default': {
+                'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+                'LOCATION': 'community-throttles',
+            }
+        }
+    raise ImproperlyConfigured(
+        'CACHE_BACKEND doit être "database" ou, en développement, "locmem"; '
+        'définissez REDIS_URL pour utiliser Redis.'
+    )
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
@@ -148,6 +178,12 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Django REST Framework
 
 REST_FRAMEWORK = {
+    'NUM_PROXIES': int(
+        os.environ.get(
+            'REST_FRAMEWORK_NUM_PROXIES',
+            '0' if DEBUG else '1',
+        )
+    ),
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
@@ -176,6 +212,12 @@ REST_FRAMEWORK = {
     ],
     'EXCEPTION_HANDLER': 'api.exceptions.standard_exception_handler',
 }
+
+CACHES = _cache_configuration(
+    os.environ.get('REDIS_URL', '').strip(),
+    os.environ.get('CACHE_BACKEND', '').strip().lower() or None,
+    DEBUG,
+)
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
