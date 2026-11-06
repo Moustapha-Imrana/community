@@ -21,6 +21,7 @@ class ForumQuestionListCreateView(generics.ListCreateAPIView):
             ForumQuestion.objects.select_related("author")
             .annotate(answers_count=Count("answers", distinct=True), upvotes=Count("votes", distinct=True))
             .all()
+            .order_by("-created_at", "pk")
         )
 
     def get_serializer_class(self):
@@ -74,6 +75,7 @@ class ForumAnswerListCreateView(generics.ListCreateAPIView):
             ForumAnswer.objects.filter(question=self.get_question())
             .select_related("author")
             .all()
+            .order_by("-created_at", "pk")
         )
 
     def create(self, request, *args, **kwargs):

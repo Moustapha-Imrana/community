@@ -88,10 +88,20 @@ class CommunityEventApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            [event["id_event"] for event in response.data],
+            [event["id_event"] for event in response.data["results"]],
             [str(earlier_event.pk), str(self.event.pk)],
         )
-        self.assertEqual(response.data[0]["title"], "Atelier plus proche")
+        self.assertEqual(response.data["results"][0]["title"], "Atelier plus proche")
+
+    def test_event_list_uses_bounded_default_pagination(self):
+        for index in range(105):
+            self.create_event(title=f"Atelier {index}")
+
+        response = self.client.get(self.events_url, {"page_size": 1000})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 106)
+        self.assertEqual(len(response.data["results"]), 100)
 
     def test_anonymous_user_can_read_event_detail(self):
         response = self.client.get(
@@ -399,8 +409,11 @@ class CommunityEventApiTests(APITestCase):
 
         self.assertEqual(anonymous_response.status_code, status.HTTP_401_UNAUTHORIZED)
         self.assertEqual(authenticated_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(authenticated_response.data), 1)
-        self.assertEqual(authenticated_response.data[0]["email"], "mine@example.com")
+        self.assertEqual(len(authenticated_response.data["results"]), 1)
+        self.assertEqual(
+            authenticated_response.data["results"][0]["email"],
+            "mine@example.com",
+        )
 
 
 class EventRegistrationConcurrencyTests(TransactionTestCase):

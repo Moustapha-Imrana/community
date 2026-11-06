@@ -22,7 +22,7 @@ export interface PartnerProposal {
 
 export const partnerService = {
   async getPartners(): Promise<ApiResponse<Partner[]>> {
-    return apiClient.get<Partner[]>('/partners/');
+    return apiClient.getList<Partner>('/partners/');
   },
 
   async submitProposal(

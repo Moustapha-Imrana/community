@@ -22,7 +22,7 @@ class IsEventOwnerOrStaff(permissions.BasePermission):
 
 class CommunityEventListView(generics.ListAPIView):
     """Liste tous les événements."""
-    queryset = CommunityEvent.objects.all().order_by("date")
+    queryset = CommunityEvent.objects.all().order_by("date", "id_event")
     serializer_class = CommunityEventSerializer
     permission_classes = [permissions.AllowAny]
 

@@ -44,7 +44,7 @@ class ForumApiTests(APITestCase):
 
         list_response = self.client.get(self.questions_url)
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_response.data), 1)
+        self.assertEqual(len(list_response.data["results"]), 1)
 
     def test_anonymous_users_cannot_read_or_create_questions(self):
         self.assertEqual(self.client.get(self.questions_url).status_code, status.HTTP_401_UNAUTHORIZED)
@@ -98,8 +98,8 @@ class ForumApiTests(APITestCase):
 
         list_response = self.client.get(url)
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_response.data), 1)
-        self.assertIsNone(list_response.data[0]["parent"])
+        self.assertEqual(len(list_response.data["results"]), 1)
+        self.assertIsNone(list_response.data["results"][0]["parent"])
 
     def test_user_can_reply_to_an_answer_and_answers_are_newest_first(self):
         question = ForumQuestion.objects.create(
@@ -133,7 +133,7 @@ class ForumApiTests(APITestCase):
 
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            [answer["id"] for answer in list_response.data],
+            [answer["id"] for answer in list_response.data["results"]],
             [str(second_answer.pk), reply_response.data["id"], str(first_answer.pk)],
         )
 

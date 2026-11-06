@@ -107,7 +107,7 @@ export const authService = {
    * Récupère les profils publics de l'annuaire des talents.
    */
   async getTalentDirectory(): Promise<ApiResponse<TalentDirectoryUser[]>> {
-    return apiClient.get<TalentDirectoryUser[]>('/auth/users/');
+    return apiClient.getList<TalentDirectoryUser>('/auth/users/');
   },
 
   /**

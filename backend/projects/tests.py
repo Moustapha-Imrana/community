@@ -75,7 +75,7 @@ class CommunityProjectApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            [project["id"] for project in response.data],
+            [project["id"] for project in response.data["results"]],
             [str(newer_project.pk), str(self.project.pk)],
         )
 
@@ -98,8 +98,8 @@ class CommunityProjectApiTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["id"], str(self.project.pk))
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["id"], str(self.project.pk))
 
     def test_anonymous_user_can_read_project_detail(self):
         response = self.client.get(
@@ -228,8 +228,11 @@ class ProjectContributionApiTests(APITestCase):
         self.assertEqual(create_response.data["username"], self.applicant.username)
         self.assertEqual(create_response.data["status"], "pending")
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_response.data), 1)
-        self.assertEqual(list_response.data[0]["id"], create_response.data["id"])
+        self.assertEqual(len(list_response.data["results"]), 1)
+        self.assertEqual(
+            list_response.data["results"][0]["id"],
+            create_response.data["id"],
+        )
         self.assertEqual(Notification.objects.filter(user=self.owner).count(), 1)
         self.assertEqual(Notification.objects.get(user=self.owner).target_tab, "projects")
 
@@ -266,10 +269,13 @@ class ProjectContributionApiTests(APITestCase):
         owner_response = self.client.get(self.project_contributions_url)
 
         self.assertEqual(other_user_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(other_user_response.data, [])
+        self.assertEqual(other_user_response.data["results"], [])
         self.assertEqual(owner_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(owner_response.data), 1)
-        self.assertEqual(owner_response.data[0]["id"], str(contribution.pk))
+        self.assertEqual(len(owner_response.data["results"]), 1)
+        self.assertEqual(
+            owner_response.data["results"][0]["id"],
+            str(contribution.pk),
+        )
 
     def test_only_project_owner_can_update_contribution_status(self):
         contribution = ProjectContribution.objects.create(

@@ -48,9 +48,9 @@ class NotificationApiTests(APITestCase):
         response = self.client.get(self.list_url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["id"], str(self.notification.pk))
-        self.assertEqual(response.data[0]["target_tab"], "forum")
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["id"], str(self.notification.pk))
+        self.assertEqual(response.data["results"][0]["target_tab"], "forum")
 
     def test_user_can_mark_own_notification_as_read(self):
         self.client.force_authenticate(user=self.user)

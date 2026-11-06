@@ -35,6 +35,13 @@ export interface ApiResponse<T = any> {
   data: T | null;
 }
 
+interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
 /**
  * Levée quand la requête n'a jamais atteint le serveur
  * (backend arrêté, mauvaise URL, CORS, timeout, hors-ligne).
@@ -220,6 +227,14 @@ class ApiClient {
 
   get<T = any>(endpoint: string) {
     return this.request<T>('GET', endpoint);
+  }
+
+  async getList<T>(endpoint: string): Promise<ApiResponse<T[]>> {
+    const response = await this.get<T[] | PaginatedResponse<T>>(endpoint);
+    if (response.data === null || Array.isArray(response.data)) {
+      return { ...response, data: response.data };
+    }
+    return { ...response, data: response.data.results };
   }
 
   post<T = any>(endpoint: string, body?: any, isFormData = false) {

@@ -13,7 +13,7 @@ from notifications.models import create_notification
 
 class CommunityProjectListView(generics.ListAPIView):
     """Liste tous les projets communautaires avec options de filtre et recherche."""
-    queryset = CommunityProject.objects.all()
+    queryset = CommunityProject.objects.all().order_by("-created_at", "pk")
     serializer_class = CommunityProjectSerializer
     permission_classes = [permissions.AllowAny]
     
@@ -84,7 +84,10 @@ class ProjectContributionsListView(generics.ListAPIView):
         if project.created_by != self.request.user:
             return ProjectContribution.objects.none()
         
-        return ProjectContribution.objects.filter(project=project)
+        return ProjectContribution.objects.filter(project=project).order_by(
+            "-created_at",
+            "pk",
+        )
 
 
 class UpdateContributionStatusView(APIView):
@@ -122,4 +125,7 @@ class UserContributionsListView(generics.ListAPIView):
     serializer_class = ProjectContributionSerializer
 
     def get_queryset(self):
-        return ProjectContribution.objects.filter(user=self.request.user)
+        return ProjectContribution.objects.filter(user=self.request.user).order_by(
+            "-created_at",
+            "pk",
+        )

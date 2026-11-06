@@ -56,7 +56,7 @@ const mapAnswer = (answer: ForumAnswerResponse): ForumAnswer => ({
 
 export const forumService = {
   async getQuestions(): Promise<ApiResponse<ForumQuestion[]>> {
-    const response = await apiClient.get<ForumQuestionResponse[]>('/forum/questions/');
+    const response = await apiClient.getList<ForumQuestionResponse>('/forum/questions/');
     return {
       ...response,
       data: response.data?.map(mapQuestion) ?? null,
@@ -86,7 +86,7 @@ export const forumService = {
   },
 
   async getAnswers(questionId: string): Promise<ApiResponse<ForumAnswer[]>> {
-    const response = await apiClient.get<ForumAnswerResponse[]>(
+    const response = await apiClient.getList<ForumAnswerResponse>(
       `/forum/questions/${questionId}/answers/`
     );
     return {

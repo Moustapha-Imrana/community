@@ -25,12 +25,12 @@ class PartnerApiTests(APITestCase):
         response = self.client.get(reverse("partner-list"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
+        self.assertEqual(len(response.data["results"]), 1)
         self.assertEqual(
-            response.data[0]["id"],
+            response.data["results"][0]["id"],
             str(self.published_partner.id),
         )
-        self.assertIsNone(response.data[0]["logo"])
+        self.assertIsNone(response.data["results"][0]["logo"])
 
     def test_partner_proposal_is_saved(self):
         response = self.client.post(
@@ -74,7 +74,7 @@ class PartnerApiTests(APITestCase):
         response = self.client.get(reverse("partner-list"))
         self.assertIn(
             "À approuver",
-            [partner["name"] for partner in response.data],
+            [partner["name"] for partner in response.data["results"]],
         )
 
         rejected = PartnerProposal.objects.create(

@@ -145,7 +145,7 @@ class TalentDirectoryView(generics.ListAPIView):
         return User.objects.filter(
             is_active=True,
             talent_directory_consent=True,
-        ).order_by("first_name", "last_name")
+        ).order_by("first_name", "last_name", "pk")
 
 
 class TalentContactView(APIView):

@@ -36,7 +36,7 @@ const mapTrainingResource = (resource: TrainingResourceResponse): TrainingResour
 
 export const trainingService = {
   async getResources(): Promise<ApiResponse<TrainingResource[]>> {
-    const response = await apiClient.get<TrainingResourceResponse[]>(
+    const response = await apiClient.getList<TrainingResourceResponse>(
       '/trainings/resources/'
     );
     return {
@@ -56,7 +56,7 @@ export const trainingService = {
   },
 
   async getLearningPath(): Promise<ApiResponse<TrainingPathStep[]>> {
-    const response = await apiClient.get<TrainingPathStepResponse[]>(
+    const response = await apiClient.getList<TrainingPathStepResponse>(
       '/trainings/learning-path/'
     );
     return {

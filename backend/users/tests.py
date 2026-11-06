@@ -81,7 +81,7 @@ class TalentDirectoryTests(APITestCase):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        profiles = response.data
+        profiles = response.data["results"]
         self.assertEqual(len(profiles), 1)
         self.assertEqual(profiles[0]["id"], str(self.user.id))
         self.assertEqual(profiles[0]["first_name"], "Aminata")
@@ -114,12 +114,12 @@ class TalentDirectoryTests(APITestCase):
         self.assertTrue(consent_response.data["talent_directory_consent"])
         self.assertEqual(directory_response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            [profile["id"] for profile in directory_response.data],
+            [profile["id"] for profile in directory_response.data["results"]],
             [str(self.user.id)],
         )
         self.assertNotIn(
             str(other_user.id),
-            [profile["id"] for profile in directory_response.data],
+            [profile["id"] for profile in directory_response.data["results"]],
         )
 
     def test_revoking_consent_removes_profile_from_directory(self):
@@ -140,7 +140,7 @@ class TalentDirectoryTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertFalse(response.data["talent_directory_consent"])
         self.assertEqual(directory_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(directory_response.data, [])
+        self.assertEqual(directory_response.data["results"], [])
 
 
 @override_settings(RESEND_API_KEY="test-key")

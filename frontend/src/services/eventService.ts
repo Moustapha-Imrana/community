@@ -44,7 +44,7 @@ export const eventService = {
    * Liste de tous les événements
    */
   async getEvents(): Promise<ApiResponse<CommunityEvent[]>> {
-    return apiClient.get<CommunityEvent[]>('/events/');
+    return apiClient.getList<CommunityEvent>('/events/');
   },
 
   /**
@@ -80,6 +80,6 @@ export const eventService = {
    * Mes inscriptions (utilisateur connecté)
    */
   async getMyRegistrations(): Promise<ApiResponse<MyEventRegistration[]>> {
-    return apiClient.get<MyEventRegistration[]>('/events/my-registrations/');
+    return apiClient.getList<MyEventRegistration>('/events/my-registrations/');
   },
 };

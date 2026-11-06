@@ -69,7 +69,7 @@ export const projectService = {
     }
 
     const query = params.toString();
-    return apiClient.get<CommunityProject[]>(`/projects/${query ? `?${query}` : ''}`);
+    return apiClient.getList<CommunityProject>(`/projects/${query ? `?${query}` : ''}`);
   },
 
   /**
@@ -111,7 +111,7 @@ export const projectService = {
    * Récupère la liste des demandes de contribution pour un projet spécifique (réservé au créateur)
    */
   async getProjectContributions(projectId: string): Promise<ApiResponse<ProjectContribution[]>> {
-    return apiClient.get<ProjectContribution[]>(`/projects/${projectId}/contributions/`);
+    return apiClient.getList<ProjectContribution>(`/projects/${projectId}/contributions/`);
   },
 
   /**
@@ -125,6 +125,6 @@ export const projectService = {
    * Récupère la liste des demandes de contribution envoyées par l'utilisateur connecté
    */
   async getUserContributions(): Promise<ApiResponse<ProjectContribution[]>> {
-    return apiClient.get<ProjectContribution[]>('/my-contributions/');
+    return apiClient.getList<ProjectContribution>('/my-contributions/');
   },
 };

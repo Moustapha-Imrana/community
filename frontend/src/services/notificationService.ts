@@ -11,7 +11,7 @@ export interface CommunityNotification {
 
 export const notificationService = {
   getNotifications(): Promise<ApiResponse<CommunityNotification[]>> {
-    return apiClient.get<CommunityNotification[]>('/notifications/');
+    return apiClient.getList<CommunityNotification>('/notifications/');
   },
 
   markAsRead(notificationId: string): Promise<ApiResponse<CommunityNotification>> {
