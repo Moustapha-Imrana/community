@@ -19,17 +19,20 @@ community/
 │   ├── trainings/           # Ressources et parcours de formation
 │   ├── users/               # Comptes et authentification
 │   ├── manage.py
-│   ├── requirements.txt
+│   ├── requirements/        # Dépendances base, dev et prod
+│   ├── requirements.txt     # Alias de compatibilité pour l'environnement dev
+│   ├── pytest.ini
 │   └── .env.example
 ├── frontend/                # Application React, TypeScript et Vite
 │   ├── src/
 │   ├── package.json
 │   └── .env.example
+├── .env.example             # Variables Docker Compose
 ├── docker-compose.yml       # Démarrage des deux services
 └── README.md
 ```
 
-Le frontend appelle l'API du backend sous `/api/v1/`. La base de données utilisée par défaut est SQLite. Le backend fournit également l'interface d'administration Django et la documentation interactive de l'API.
+Le frontend appelle l'API du backend sous `/api/v1/`. Le backend utilise SQLite en développement local et PostgreSQL dans Docker Compose. Il fournit également l'interface d'administration Django et la documentation interactive de l'API.
 
 ## Prérequis
 
@@ -39,7 +42,7 @@ Le frontend appelle l'API du backend sous `/api/v1/`. La base de données utilis
 - Python 3.12
 - Node.js 22 et npm
 
-Les autres bibliothèques Python sont installées depuis `backend/requirements.txt` et celles du frontend depuis `frontend/package-lock.json`.
+Les bibliothèques Python de développement sont installées depuis `backend/requirements/dev.txt` et celles du frontend depuis `frontend/package-lock.json`.
 
 ### Pour Docker
 
@@ -153,7 +156,7 @@ Installez les dépendances et préparez la base :
 
 ```sh
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements/dev.txt
 python manage.py migrate
 python manage.py seed_data
 ```
@@ -198,19 +201,24 @@ deactivate
 
 ## Lancement avec Docker
 
-À la racine du dépôt, créez le fichier d'environnement requis par le service backend :
+À la racine du dépôt, créez les fichiers d'environnement nécessaires :
 
 ```sh
+cp .env.example .env
 cp backend/.env.example backend/.env
 ```
 
-Remplacez `DJANGO_SECRET_KEY` par une clé secrète propre à votre installation (la commande de génération est indiquée dans la section précédente). Si votre clé contient le caractère `$`, entourez sa valeur de guillemets simples dans `backend/.env` pour éviter son interprétation par Docker Compose. Puis construisez les images et démarrez les deux services :
+Définissez un mot de passe PostgreSQL unique dans `.env` et remplacez `DJANGO_SECRET_KEY` dans `backend/.env` par une clé propre à votre installation (la commande de génération est indiquée dans la section précédente). Si la clé Django contient le caractère `$`, entourez sa valeur de guillemets simples dans `backend/.env` pour éviter son interprétation par Docker Compose. Puis construisez les images et démarrez les services :
 
 ```sh
 docker compose up --build
 ```
 
-Le backend exécute automatiquement les migrations et collecte les fichiers statiques à son démarrage. Nginx sert le frontend et transmet les requêtes `/api/` au backend.
+Compose attend que PostgreSQL soit prêt avant de lancer le backend. Celui-ci applique les migrations du schéma et collecte les fichiers statiques à son démarrage. Nginx sert le frontend et transmet les requêtes `/api/` au backend. Le volume `postgres_data` persiste la base PostgreSQL et `media_data` persiste les médias.
+
+Docker démarre une base PostgreSQL neuve : les données d'un ancien volume SQLite ne sont pas importées. Elles ne sont pas supprimées par ce changement, mais restent dans l'ancien volume; toute migration de données doit être planifiée séparément, après sauvegarde.
+
+Le stockage S3 est facultatif : installez les dépendances `prod.txt`, puis définissez `USE_S3_STORAGE=True` et `AWS_STORAGE_BUCKET_NAME` (ainsi que la région ou les identifiants si votre fournisseur l'exige). Il reste désactivé par défaut.
 
 Adresses par défaut :
 
@@ -234,7 +242,7 @@ docker compose logs -f frontend      # Logs du frontend
 docker compose down                  # Arrêter les services
 ```
 
-La base SQLite du conteneur est conservée dans le volume `sqlite_data`, même après `docker compose down`. Pour supprimer aussi la base et toutes les données de ce volume :
+La base PostgreSQL est conservée dans `postgres_data`, même après `docker compose down`. La commande suivante supprime les volumes nommés, y compris toutes les données PostgreSQL et médias :
 
 ```sh
 docker compose down -v
@@ -271,7 +279,9 @@ Ouvrez l'application avec `localhost` si les URL OAuth ont été configurées av
 Depuis `backend/`, avec l'environnement virtuel activé :
 
 ```sh
+python -m pytest --cov=.
 python manage.py test
+python manage.py check
 ```
 
 Depuis `frontend/` :
@@ -286,6 +296,7 @@ npm run build
 - **Le port 3000 ou 8000 est déjà utilisé :** arrêtez l'autre service ou choisissez d'autres ports. Pour Docker, utilisez `FRONTEND_PORT` et `BACKEND_PORT` comme indiqué plus haut.
 - **Le frontend affiche une erreur réseau :** vérifiez que le backend tourne et que `VITE_API_URL` vaut `http://localhost:8000/api/v1` dans `frontend/.env`, puis redémarrez Vite.
 - **`docker compose up` indique que `backend/.env` manque :** créez-le à partir de `backend/.env.example` avant de lancer Docker Compose.
+- **Compose indique que `POSTGRES_PASSWORD` manque :** créez le fichier `.env` à la racine à partir de `.env.example` et définissez un mot de passe unique.
 - **L'administration ne reconnaît pas le compte :** créez le compte dans le même environnement que celui qui exécute le backend. Pour Docker, utilisez `docker compose exec backend python manage.py createsuperuser`.
 - **Les changements de dépendances frontend ne sont pas installés :** depuis `frontend/`, relancez `npm ci`.
 
@@ -293,4 +304,4 @@ npm run build
 
 - Les fichiers `.env` locaux, la base SQLite locale, les environnements virtuels, les dépendances installées et les fichiers générés sont ignorés par Git. Les fichiers `.env.example` sont les modèles à partager.
 - Ne commitez ni clé Django ni secret OAuth. En particulier, `GITHUB_CLIENT_SECRET` doit rester côté backend.
-- La configuration montrée ici est destinée au développement. Avant un déploiement, configurez une clé secrète dédiée, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS` adapté au domaine, les URL OAuth de production et une stratégie de sauvegarde de la base de données.
+- La configuration montrée ici est destinée au développement. Avant un déploiement, configurez une clé secrète dédiée, `DJANGO_DEBUG=False`, `DJANGO_ALLOWED_HOSTS` adapté au domaine, les URL OAuth de production et une stratégie de sauvegarde de la base de données. Pour un PostgreSQL hébergé qui exige TLS, définissez également `DATABASE_SSL_REQUIRE=True`.
