@@ -281,7 +281,7 @@ Ouvrez l'application avec `localhost` si les URL OAuth ont été configurées av
 
 ### Throttling, cache et reverse proxy
 
-Nginx transmet `X-Forwarded-For` au backend. `REST_FRAMEWORK_NUM_PROXIES` doit correspondre au nombre de proxies de confiance qui ajoutent cette chaîne : `1` pour le Nginx de Compose. Pour un `runserver` local directement exposé au navigateur, mettez `0` afin de ne pas faire confiance à un en-tête fourni par le client.
+Nginx transmet `X-Forwarded-For` au backend. `REST_FRAMEWORK_NUM_PROXIES` doit correspondre au nombre de proxies de confiance qui ajoutent cette chaîne : Compose le règle à `1` par défaut (modifiable via `.env` à la racine). Le fichier `backend/.env.example` le règle à `0` pour éviter de faire confiance à un en-tête falsifiable quand `runserver` est exposé directement en local.
 
 Le cache des throttles est choisi dans cet ordre :
 

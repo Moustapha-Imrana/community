@@ -24,6 +24,7 @@ services:
       - ./backend/.env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-community}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the project .env}@db:5432/${POSTGRES_DB:-community}
+      REST_FRAMEWORK_NUM_PROXIES: ${REST_FRAMEWORK_NUM_PROXIES:-1}
     depends_on:
       db:
         condition: service_healthy
