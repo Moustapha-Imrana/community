@@ -355,7 +355,7 @@ python manage.py test
 python manage.py check
 ```
 
-`pytest` et `manage.py test` n'avaient pas la même découverte au moment du relevé initial (108 contre 97 tests). L'écart de 11 correspond aux tests du paquet `api/` : `api/tests.py` et `api/test_exceptions.py`, `api/test_factories.py`, `api/test_health.py`. `pytest.ini` configure `test*.py` et `--import-mode=importlib`, qui conserve les imports relatifs de ces tests; la découverte Django standard ne les exécutait pas dans `manage.py test`. Au relevé Phase 2.5, les comptes étaient respectivement 122 et 111, avec le même écart. Utilisez `pytest --cov=.` pour exécuter l'ensemble des tests; `manage.py test` reste une vérification complémentaire.
+`pytest` et `manage.py test` n'avaient pas la même découverte au moment du relevé initial (108 contre 97 tests). L'écart de 11 correspond aux tests du paquet `api/` : `api/tests.py` et `api/test_exceptions.py`, `api/test_factories.py`, `api/test_health.py`. `pytest.ini` configure `tests.py`, `test_*.py`, `*_tests.py` et `--import-mode=importlib`, qui conserve les imports relatifs de ces tests; la découverte Django standard ne les exécutait pas dans `manage.py test`. Au relevé Phase 2.5, les comptes étaient respectivement 122 et 111, avec le même écart. Utilisez `pytest --cov=.` pour exécuter l'ensemble des tests; `manage.py test` reste une vérification complémentaire.
 
 Depuis `frontend/` :
 
