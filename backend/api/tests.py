@@ -3,7 +3,9 @@ from io import StringIO
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
+from rest_framework.test import APIRequestFactory
 
+from .permissions import IsOwnerOrReadOnly
 from events.models import CommunityEvent, EventRegistration
 from forums.models import ForumAnswer, ForumQuestion, ForumQuestionVote
 from news.models import NewsArticle
@@ -81,3 +83,42 @@ class SeedDataCommandTests(TestCase):
 
         option.refresh_from_db()
         self.assertEqual(option.votes, 99)
+
+
+class IsOwnerOrReadOnlyTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.owner = user_model.objects.create_user(
+            username="permission-owner",
+            email="permission-owner@example.com",
+        )
+        self.other_user = user_model.objects.create_user(
+            username="permission-other",
+            email="permission-other@example.com",
+        )
+        self.project = type("OwnedObject", (), {"created_by": self.owner})()
+        self.permission = IsOwnerOrReadOnly()
+        self.request_factory = APIRequestFactory()
+
+    def test_created_by_can_write_owned_objects(self):
+        request = self.request_factory.patch("/")
+        request.user = self.owner
+
+        self.assertTrue(
+            self.permission.has_object_permission(request, None, self.project)
+        )
+
+    def test_other_user_cannot_write_created_by_objects(self):
+        request = self.request_factory.patch("/")
+        request.user = self.other_user
+
+        self.assertFalse(
+            self.permission.has_object_permission(request, None, self.project)
+        )
+
+    def test_reads_remain_open(self):
+        request = self.request_factory.get("/")
+
+        self.assertTrue(
+            self.permission.has_object_permission(request, None, self.project)
+        )

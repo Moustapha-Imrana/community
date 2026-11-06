@@ -14,8 +14,6 @@ from rest_framework_simplejwt.tokens import RefreshToken  # noqa: F401  (conserv
 from .models import PasswordResetOTP
 from .serializers import (
     ChangePasswordSerializer,
-    GithubLoginSerializer,
-    GoogleLoginSerializer,
     LoginSerializer,
     RegisterSerializer,
     RequestPasswordResetSerializer,
@@ -104,32 +102,6 @@ class LoginView(generics.GenericAPIView):
             {"error": "Identifiants incorrects."},
             status=status.HTTP_400_BAD_REQUEST,
         )
-
-
-class GoogleLoginView(generics.GenericAPIView):
-    """Connexion / Inscription via Google.
-
-    ATTENTION : vue factice, non utilisée. La vraie connexion Google est dans
-    accounts/google_auth.py (c'est elle que urls.py importe).
-    """
-    serializer_class = GoogleLoginSerializer
-    permission_classes = [permissions.AllowAny]
-
-    def post(self, request):
-        return Response({"message": "Endpoint Google"}, status=status.HTTP_200_OK)
-
-
-class GithubLoginView(generics.GenericAPIView):
-    """Connexion / Inscription via GitHub.
-
-    ATTENTION : vue factice, non utilisée. La vraie connexion GitHub est dans
-    accounts/github_auth.py (c'est elle que urls.py importe).
-    """
-    serializer_class = GithubLoginSerializer
-    permission_classes = [permissions.AllowAny]
-
-    def post(self, request):
-        return Response({"message": "Endpoint GitHub"}, status=status.HTTP_200_OK)
 
 
 class LogoutView(APIView):

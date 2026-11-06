@@ -4,20 +4,11 @@ from rest_framework.response import Response
 from django.shortcuts import get_object_or_404
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
+from api.permissions import IsOwnerOrReadOnly
 
 from .models import CommunityProject, ProjectContribution
 from .serializers import CommunityProjectSerializer, ProjectContributionSerializer
 from notifications.models import create_notification
-
-
-class IsOwnerOrReadOnly(permissions.BasePermission):
-    """
-    Permission permettant uniquement au créateur d'un projet de le modifier ou de le supprimer.
-    """
-    def has_object_permission(self, request, view, obj):
-        if request.method in permissions.SAFE_METHODS:
-            return True
-        return obj.created_by == request.user
 
 
 class CommunityProjectListView(generics.ListAPIView):

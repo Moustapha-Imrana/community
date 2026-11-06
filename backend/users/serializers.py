@@ -156,15 +156,6 @@ class LoginSerializer(serializers.Serializer):
     email = serializers.CharField(help_text="Email ou nom d'utilisateur")
     password = serializers.CharField(write_only=True, style={"input_type": "password"})
 
-class GoogleLoginSerializer(serializers.Serializer):
-    credential = serializers.CharField(help_text="Google ID Token / Credential")
-
-
-class GithubLoginSerializer(serializers.Serializer):
-    code = serializers.CharField(help_text="Code d'autorisation GitHub")
-    agree_terms = serializers.BooleanField(required=False, default=True)
-
-
 class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True)
