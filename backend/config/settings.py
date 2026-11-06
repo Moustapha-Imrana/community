@@ -173,6 +173,7 @@ REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': [
         'api.renderers.StandardJSONRenderer',
     ],
+    'EXCEPTION_HANDLER': 'api.exceptions.standard_exception_handler',
 }
 
 SIMPLE_JWT = {
@@ -286,3 +287,31 @@ CORS_ALLOWED_ORIGINS = _environment_list(
     'http://localhost:3000,http://127.0.0.1:3000',
 )
 CSRF_TRUSTED_ORIGINS = _environment_list('CSRF_TRUSTED_ORIGINS')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'json': {
+            '()': 'pythonjsonlogger.json.JsonFormatter',
+            'fmt': '%(asctime)s %(levelname)s %(name)s %(message)s',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'json',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO').upper(),
+            'propagate': False,
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO').upper(),
+    },
+}

@@ -220,6 +220,8 @@ Docker démarre une base PostgreSQL neuve : les données d'un ancien volume SQLi
 
 Le stockage S3 est facultatif : installez les dépendances `prod.txt`, puis définissez `USE_S3_STORAGE=True` et `AWS_STORAGE_BUCKET_NAME` (ainsi que la région ou les identifiants si votre fournisseur l'exige). Il reste désactivé par défaut.
 
+Les logs du backend sont émis en JSON sur la sortie standard; `DJANGO_LOG_LEVEL` règle leur niveau.
+
 Adresses par défaut :
 
 - Application : <http://localhost:3000/>
