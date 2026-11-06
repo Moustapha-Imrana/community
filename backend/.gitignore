@@ -13,15 +13,21 @@ env/
 !.env.example
 
 # Django
-db.sqlite3
-db.sqlite3-journal
-/staticfiles/
-/media/
+*.sqlite3
+*.sqlite3-*
+staticfiles/
+media/
+local_settings.py
 
 # Test and coverage artifacts
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
+.coverage.*
 htmlcov/
+*.log
+celerybeat-schedule
 
 # Editor and OS files
 .DS_Store

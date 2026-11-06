@@ -5,6 +5,7 @@
 **/.env
 **/.env.*
 !**/.env.example
+.envrc
 
 # JavaScript dependencies and build output
 **/node_modules/
@@ -12,6 +13,9 @@
 **/build/
 **/coverage/
 **/*.log
+**/*.tsbuildinfo
+**/.vite/
+**/.turbo/
 
 # Python environments, bytecode, and test output
 .venv/
@@ -19,12 +23,16 @@ venv/
 **/__pycache__/
 **/*.py[cod]
 **/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
 **/.coverage
 **/htmlcov/
 
 # Local database and generated Django assets
 **/db.sqlite3
 **/db.sqlite3-*
+**/*.sqlite3
+**/*.sqlite3-*
 **/staticfiles/
 **/media/
 
