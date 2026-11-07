@@ -21,6 +21,9 @@ export const EventsView: React.FC = () => {
     events,
     eventsLoading,
     eventsError,
+    eventsHasNextPage,
+    eventsLoadingMore,
+    loadMoreEvents,
     registrations,
     registerForEvent,
     showToast,
@@ -431,6 +434,22 @@ END:VCALENDAR`;
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {eventsHasNextPage && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => void loadMoreEvents().catch((error) => {
+              console.error('Impossible de charger la suite des événements.', error);
+              showToast('Impossible de charger la suite des événements.', 'error');
+            })}
+            disabled={eventsLoadingMore}
+            className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          >
+            {eventsLoadingMore ? 'Chargement…' : 'Afficher plus d’événements'}
+          </button>
         </div>
       )}
 

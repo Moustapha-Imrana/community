@@ -7,6 +7,7 @@ import React, {
   useCallback,
   ReactNode,
 } from 'react';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { authService } from '../services/authService';
 import { forumService } from '../services/forumService';
 import { pollService } from '../services/pollService';
@@ -21,6 +22,8 @@ import {
   TrainingPathStep,
   WorkshopPollOption,
 } from '../types';
+import { queryKeys } from '../lib/queryKeys';
+import { requireApiData } from '../lib/apiClient';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import { useUi } from './UiContext';
@@ -30,6 +33,9 @@ interface AppDataContextType {
   events: CommunityEvent[];
   eventsLoading: boolean;
   eventsError: string | null;
+  eventsHasNextPage: boolean;
+  eventsLoadingMore: boolean;
+  loadMoreEvents: () => Promise<void>;
   projects: ApiCommunityProject[];
   projectsLoading: boolean;
   projectsError: string | null;
@@ -104,9 +110,35 @@ const AppContext = createContext<AppDataContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user, updateUser, isAuthenticated } = useAuth();
   const { showToast } = useToast();
-  const [events, setEvents] = useState<CommunityEvent[]>([]);
-  const [eventsLoading, setEventsLoading] = useState(true);
-  const [eventsError, setEventsError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const eventsQuery = useInfiniteQuery({
+    queryKey: queryKeys.events.list(),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      requireApiData(await eventService.getEventsPage(pageParam, { signal })),
+    getNextPageParam: (lastPage) => {
+      if (!lastPage.next) return undefined;
+      const nextPage = Number(
+        new URL(lastPage.next, window.location.origin).searchParams.get('page')
+      );
+      return Number.isInteger(nextPage) && nextPage > 0 ? nextPage : undefined;
+    },
+  });
+  const events = useMemo(
+    () => eventsQuery.data?.pages.flatMap((page) => page.results.map(mapEvent)) ?? [],
+    [eventsQuery.data]
+  );
+  const eventsLoading = eventsQuery.isLoading;
+  const eventsError = eventsQuery.error instanceof Error
+    ? eventsQuery.error.message
+    : eventsQuery.error
+      ? 'Impossible de charger les événements.'
+      : null;
+  const eventsHasNextPage = eventsQuery.hasNextPage ?? false;
+  const eventsLoadingMore = eventsQuery.isFetchingNextPage;
+  const loadMoreEvents = useCallback(async () => {
+    await eventsQuery.fetchNextPage();
+  }, [eventsQuery.fetchNextPage]);
   const [projects, setProjects] = useState<ApiCommunityProject[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState<string | null>(null);
@@ -165,36 +197,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     } finally {
       setForumQuestionsLoading(false);
     }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadEvents = async () => {
-      setEventsLoading(true);
-      setEventsError(null);
-      try {
-        const response = await eventService.getEvents();
-        if (response.code !== 200 || !response.data) {
-          throw new Error(response.message || 'Impossible de charger les événements.');
-        }
-        if (!cancelled) setEvents(response.data.map(mapEvent));
-      } catch (error) {
-        console.error('Impossible de charger les événements.', error);
-        if (!cancelled) {
-          setEventsError(
-            error instanceof Error ? error.message : 'Impossible de charger les événements.'
-          );
-        }
-      } finally {
-        if (!cancelled) setEventsLoading(false);
-      }
-    };
-
-    void loadEvents();
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   useEffect(() => {
@@ -519,14 +521,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (user) {
       setRegistrations((current) => [response.data!, ...current]);
     }
-    setEvents((current) =>
-      current.map((event) =>
-        event.id === eventId
-          ? { ...event, currentAttendees: event.currentAttendees + 1 }
-          : event
-      )
-    );
-  }, [user]);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.events.all });
+  }, [queryClient, user]);
 
   const toggleTalentDirectoryConsent = useCallback(async (enabled: boolean): Promise<void> => {
     const response = await authService.updateProfile({
@@ -545,6 +541,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       events,
       eventsLoading,
       eventsError,
+      eventsHasNextPage,
+      eventsLoadingMore,
+      loadMoreEvents,
       projects,
       projectsLoading,
       projectsError,
@@ -582,6 +581,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       addForumQuestion,
       events,
       eventsError,
+      eventsHasNextPage,
+      eventsLoadingMore,
       eventsLoading,
       forumQuestions,
       forumQuestionsError,
@@ -589,6 +590,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       hasVotedPoll,
       markAllNotificationsRead,
       markNotificationRead,
+      loadMoreEvents,
       notifications,
       notificationsError,
       notificationsLoading,

@@ -1,4 +1,4 @@
-import { apiClient, ApiResponse } from '../lib/apiClient';
+import { apiClient, ApiPage, ApiResponse, RequestOptions } from '../lib/apiClient';
 
 export interface CommunityEvent {
   id_event: string;
@@ -40,11 +40,11 @@ export interface MyEventRegistration {
 }
 
 export const eventService = {
-  /**
-   * Liste de tous les événements
-   */
-  async getEvents(): Promise<ApiResponse<CommunityEvent[]>> {
-    return apiClient.getList<CommunityEvent>('/events/');
+  async getEventsPage(
+    page: number,
+    options?: RequestOptions
+  ): Promise<ApiResponse<ApiPage<CommunityEvent>>> {
+    return apiClient.getPage<CommunityEvent>(`/events/?page=${page}`, options);
   },
 
   /**
