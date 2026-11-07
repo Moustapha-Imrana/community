@@ -7,6 +7,7 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { apiClient, SESSION_EXPIRED_EVENT } from '../lib/apiClient';
 import { authService } from '../services/authService';
@@ -35,6 +36,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
@@ -42,12 +44,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [isLoading, setIsLoading] = useState(true);
 
   const clearSession = useCallback(() => {
+    queryClient.clear();
     apiClient.clearTokens();
     localStorage.removeItem('user');
     setAccessToken(null);
     setHasSession(false);
     setUser(null);
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     const onExpired = () => {
@@ -105,6 +108,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const loginWithTokens = useCallback(
     (access: string, refresh: string, newUser: User, redirectToHome = true) => {
+      if (user?.id !== newUser.id) queryClient.clear();
       apiClient.setTokens(access, refresh);
       localStorage.setItem('user', JSON.stringify(newUser));
       setAccessToken(access);
@@ -129,7 +133,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
       navigate(destination, { replace: true });
     },
-    [location.pathname, location.state, navigate]
+    [location.pathname, location.state, navigate, queryClient, user?.id]
   );
 
   const logout = useCallback(
