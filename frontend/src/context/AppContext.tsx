@@ -257,6 +257,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       throw new Error(response.message || 'Impossible d’enregistrer votre vote.');
     }
     queryClient.setQueryData<WorkshopPollState>(queryKeys.poll.workshop, response.data);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.poll.workshop });
   }, [hasVotedPoll, queryClient]);
 
   const submitWorkshopSuggestion = useCallback(async (topic: string) => {
@@ -283,6 +284,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         notification.id === notificationId ? response.data! : notification
       )
     );
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.notifications.list(user?.id),
+    });
   }, [queryClient, user?.id]);
 
   const markAllNotificationsRead = useCallback(async () => {
@@ -299,6 +303,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         read_at: readAt,
       }))
     );
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.notifications.list(user?.id),
+    });
   }, [queryClient, user?.id]);
 
   const refreshForumQuestions = useCallback(async () => {
@@ -332,7 +339,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
 
     await queryClient.invalidateQueries({ queryKey: queryKeys.events.all });
-  }, [queryClient, user]);
+  }, [queryClient]);
 
   const toggleTalentDirectoryConsent = useCallback(async (enabled: boolean): Promise<void> => {
     const response = await authService.updateProfile({
