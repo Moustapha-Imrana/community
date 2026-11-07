@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   CalendarDays,
@@ -13,6 +14,7 @@ import {
   type LucideIcon
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { pathForTab, tabForPath } from '../../app/routes';
 
 /* ------------------------------------------------------------------ */
 /* Constantes (hors composant : aucune recréation à chaque rendu)      */
@@ -280,9 +282,7 @@ const relativeNotificationTime = (date: string): string => {
 
 export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
   const {
-    activeTab,
     currentUser,
-    setActiveTab,
     setIsSearchOpen,
     logout,
     notifications,
@@ -292,6 +292,9 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
     markAllNotificationsRead,
     showToast
   } = useApp();
+  const routeLocation = useLocation();
+  const navigate = useNavigate();
+  const activeTab = tabForPath(routeLocation.pathname);
   const [open, setOpen] = useState(false);
   const [avatarUnavailable, setAvatarUnavailable] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -304,11 +307,11 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
 
   const navigateTo = useCallback(
     (tabId: string) => {
-      setActiveTab(tabId);
+      navigate(pathForTab(tabId));
       setOpen(false);
       scrollTop();
     },
-    [setActiveTab]
+    [navigate]
   );
 
   const handleNotificationSelect = useCallback(

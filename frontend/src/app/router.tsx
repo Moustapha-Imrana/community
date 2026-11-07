@@ -1,0 +1,79 @@
+import React from 'react';
+import { createBrowserRouter } from 'react-router-dom';
+import { AppShell } from './AppShell';
+import { ProtectedRoute } from './ProtectedRoute';
+import { AppProvider } from '../context/AppContext';
+import { ErrorBoundary } from '../components/common/ErrorBoundary';
+import { AboutView } from '../components/views/AboutView';
+import { ChallengeView } from '../components/views/ChallengeView';
+import { ContactView } from '../components/views/ContactView';
+import { DataSimulatorView } from '../components/views/DataSimulatorView';
+import { EventsView } from '../components/views/EventsView';
+import { ForumView } from '../components/views/ForumView';
+import { GalleryView } from '../components/views/GalleryView';
+import { GithubCallbackView } from '../components/views/GithubCallbackView';
+import { HomeView } from '../components/views/HomeView';
+import { JoinView } from '../components/views/JoinView';
+import { LandingView } from '../components/views/LandingView';
+import { LoginView } from '../components/views/LoginView';
+import { MemberSpaceView } from '../components/views/MemberSpaceView';
+import { MessagesView } from '../components/views/MessagesView';
+import { NewsView } from '../components/views/NewsView';
+import { NotFoundView } from '../components/views/NotFoundView';
+import { PartnersView } from '../components/views/PartnersView';
+import { PollView } from '../components/views/PollView';
+import { PolesView } from '../components/views/PolesView';
+import { ProjectsView } from '../components/views/ProjectsView';
+import { RegisterView } from '../components/views/RegisterView';
+import { TalentsView } from '../components/views/TalentsView';
+import { TrainingsView } from '../components/views/TrainingsView';
+
+const routeElement = (view: React.ReactNode, label: string) => (
+  <ErrorBoundary label={label}>{view}</ErrorBoundary>
+);
+
+const AppProviders: React.FC = () => (
+  <AppProvider>
+    <AppShell />
+  </AppProvider>
+);
+
+export const router = createBrowserRouter([
+  {
+    element: <AppProviders />,
+    children: [
+      { index: true, element: routeElement(<LandingView />, 'Accueil') },
+      { path: 'login', element: routeElement(<LoginView />, 'Connexion') },
+      { path: 'register', element: routeElement(<RegisterView />, 'Inscription') },
+      { path: 'about', element: routeElement(<AboutView />, 'À propos') },
+      {
+        path: 'auth/github/callback',
+        element: routeElement(<GithubCallbackView />, 'Connexion GitHub'),
+      },
+      {
+        element: <ProtectedRoute />,
+        children: [
+          { path: 'home', element: routeElement(<HomeView />, 'Tableau de bord') },
+          { path: 'poles', element: routeElement(<PolesView />, 'Pôles') },
+          { path: 'events', element: routeElement(<EventsView />, 'Événements') },
+          { path: 'trainings', element: routeElement(<TrainingsView />, 'Formations') },
+          { path: 'talents', element: routeElement(<TalentsView />, 'Talents') },
+          { path: 'projects', element: routeElement(<ProjectsView />, 'Projets') },
+          { path: 'partners', element: routeElement(<PartnersView />, 'Partenaires') },
+          { path: 'news', element: routeElement(<NewsView />, 'Actualités') },
+          { path: 'contact', element: routeElement(<ContactView />, 'Contact') },
+          { path: 'join', element: routeElement(<JoinView />, 'Adhésion') },
+          { path: 'member', element: routeElement(<MemberSpaceView />, 'Espace membre') },
+          { path: 'forum', element: routeElement(<ForumView />, 'Forum') },
+          { path: 'forum/:id', element: routeElement(<ForumView />, 'Discussion') },
+          { path: 'poll', element: routeElement(<PollView />, 'Sondage') },
+          { path: 'simulator', element: routeElement(<DataSimulatorView />, 'Simulateur') },
+          { path: 'challenge', element: routeElement(<ChallengeView />, 'Défi') },
+          { path: 'messages', element: routeElement(<MessagesView />, 'Messages') },
+          { path: 'gallery', element: routeElement(<GalleryView />, 'Galerie') },
+        ],
+      },
+      { path: '*', element: routeElement(<NotFoundView />, 'Page introuvable') },
+    ],
+  },
+]);

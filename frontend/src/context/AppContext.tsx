@@ -3,11 +3,14 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useCallback,
   ReactNode,
   Dispatch,
   SetStateAction,
 } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiResponse, SESSION_EXPIRED_EVENT } from '../lib/apiClient';
+import { pathForTab, tabForPath } from '../app/routes';
 import { authService, User } from '../services/authService';
 import { forumService } from '../services/forumService';
 import { pollService } from '../services/pollService';
@@ -25,14 +28,7 @@ import {
   WorkshopPollOption,
 } from '../types';
 
-type Tab =
-  | 'landing'
-  | 'login'
-  | 'register'
-  | 'dashboard'
-  | 'profile'
-  | 'settings'
-  | string;
+type Tab = string;
 
 interface Toast {
   message: string;
@@ -139,14 +135,17 @@ const mapEvent = (event: ApiCommunityEvent): CommunityEvent => ({
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [hasSession, setHasSession] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<Tab>(() => {
-    const savedTab = sessionStorage.getItem('active_tab');
-    return savedTab === 'dashboard' ? 'home' : savedTab || 'landing';
-  });
+  const activeTab = tabForPath(location.pathname);
+  const setActiveTab = useCallback(
+    (tab: Tab) => navigate(pathForTab(tab)),
+    [navigate]
+  );
   const [toast, setToast] = useState<Toast | null>(null);
   const [events, setEvents] = useState<CommunityEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
@@ -176,10 +175,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [certificateModalData, setCertificateModalData] =
     useState<CertificateData | null>(null);
-  useEffect(() => {
-    sessionStorage.setItem('active_tab', activeTab);
-  }, [activeTab]);
-
   const clearSession = () => {
     localStorage.removeItem('access_token');
     localStorage.removeItem('refresh_token');

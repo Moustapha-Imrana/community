@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarDays,
   ChevronsLeft,
@@ -24,6 +25,7 @@ import {
   type LucideIcon
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { pathForTab, tabForPath } from '../../app/routes';
 import { BrandLogo } from '../common/BrandLogo';
 
 /* ------------------------------------------------------------------ */
@@ -197,92 +199,96 @@ function useDrawerBehavior(
 
 interface NavItemProps {
   item: NavEntry;
-  isActive: boolean;
   rail: boolean;
   count?: number;
-  onSelect: (id: string) => void;
+  onSelect: () => void;
 }
 
-const NavItem = memo<NavItemProps>(({ item, isActive, rail, count, onSelect }) => {
+const NavItem = memo<NavItemProps>(({ item, rail, count, onSelect }) => {
   const Icon = item.icon;
   const hasCount = typeof count === 'number' && count > 0;
   const countLabel = hasCount ? (count > 99 ? '99+' : String(count)) : '';
   const countA11y = hasCount ? `${count} nouveauté${count > 1 ? 's' : ''}` : '';
 
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(item.id)}
-      aria-current={isActive ? 'page' : undefined}
+    <NavLink
+      to={pathForTab(item.id)}
+      end={item.id !== 'forum'}
+      onClick={onSelect}
       title={item.label}
-      className={`group relative flex w-full items-center rounded-lg text-left text-[13px] transition-colors ${focusRing} ${
-        rail ? 'justify-center py-2.5' : 'gap-3 px-3 py-2'
-      } ${
-        isActive
-          ? 'bg-blue-50 font-semibold text-blue-800'
-          : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-      }`}
+      className={({ isActive }) =>
+        `group relative flex w-full items-center rounded-lg text-left text-[13px] transition-colors ${focusRing} ${
+          rail ? 'justify-center py-2.5' : 'gap-3 px-3 py-2'
+        } ${
+          isActive
+            ? 'bg-blue-50 font-semibold text-blue-800'
+            : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+        }`
+      }
     >
-      {isActive && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-blue-600" aria-hidden="true" />}
-      <span className="relative shrink-0">
-        <Icon
-          className={`h-4 w-4 transition-colors ${
-            isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600'
-          }`}
-          aria-hidden="true"
-        />
-        {rail && hasCount && (
-          <span
-            className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white"
-            aria-hidden="true"
-          >
-            {countLabel}
-          </span>
-        )}
-      </span>
-      {rail ? (
-        <span className="sr-only">
-          {item.label}
-          {hasCount ? `, ${countA11y}` : ''}
-        </span>
-      ) : (
+      {({ isActive }) => (
         <>
-          <span className="min-w-0 flex-1 truncate">{item.label}</span>
-          {hasCount ? (
-            <span
-              className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-none text-white"
-              aria-label={countA11y}
-            >
-              {countLabel}
+          {isActive && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-blue-600" aria-hidden="true" />}
+          <span className="relative shrink-0">
+            <Icon
+              className={`h-4 w-4 transition-colors ${
+                isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600'
+              }`}
+              aria-hidden="true"
+            />
+            {rail && hasCount && (
+              <span
+                className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white"
+                aria-hidden="true"
+              >
+                {countLabel}
+              </span>
+            )}
+          </span>
+          {rail ? (
+            <span className="sr-only">
+              {item.label}
+              {hasCount ? `, ${countA11y}` : ''}
             </span>
           ) : (
-            item.badge && (
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${
-                  badgeStyles[item.badgeColor ?? 'emerald']
-                }`}
-              >
-                {item.badge}
-              </span>
-            )
+            <>
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              {hasCount ? (
+                <span
+                  className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-none text-white"
+                  aria-label={countA11y}
+                >
+                  {countLabel}
+                </span>
+              ) : (
+                item.badge && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ring-inset ${
+                      badgeStyles[item.badgeColor ?? 'emerald']
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )
+              )}
+            </>
           )}
         </>
       )}
-    </button>
+    </NavLink>
   );
 });
 NavItem.displayName = 'NavItem';
 
 interface NavGroupProps {
   section: NavSection;
-  activeTab: string;
   rail: boolean;
   isFirst: boolean;
   badges?: Record<string, number>;
-  onSelect: (id: string) => void;
+  onSelect: () => void;
 }
 
-const NavGroup = memo<NavGroupProps>(({ section, activeTab, rail, isFirst, badges, onSelect }) => {
+const NavGroup = memo<NavGroupProps>(({ section, rail, isFirst, badges, onSelect }) => {
   const headingId = useId();
 
   return (
@@ -299,7 +305,6 @@ const NavGroup = memo<NavGroupProps>(({ section, activeTab, rail, isFirst, badge
           <li key={item.id}>
             <NavItem
               item={item}
-              isActive={activeTab === item.id}
               rail={rail}
               count={badges?.[item.id]}
               onSelect={onSelect}
@@ -317,42 +322,43 @@ NavGroup.displayName = 'NavGroup';
 /* ------------------------------------------------------------------ */
 
 interface VisitorActionsProps {
-  activeTab: string;
-  onSelect: (id: string) => void;
+  onSelect: () => void;
 }
 
-const VisitorActions = memo<VisitorActionsProps>(({ activeTab, onSelect }) => (
+const VisitorActions = memo<VisitorActionsProps>(({ onSelect }) => (
   <div className="space-y-2">
-    <button
-      type="button"
-      onClick={() => onSelect('register')}
-      aria-current={activeTab === 'register' ? 'page' : undefined}
-      className={`flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-xs font-bold text-white transition-colors ${focusRing} ${
-        activeTab === 'register' ? 'bg-blue-700' : 'bg-blue-600 hover:bg-blue-700'
-      }`}
+    <NavLink
+      to={pathForTab('register')}
+      onClick={onSelect}
+      className={({ isActive }) =>
+        `flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-xs font-bold text-white transition-colors ${focusRing} ${
+          isActive ? 'bg-blue-700' : 'bg-blue-600 hover:bg-blue-700'
+        }`
+      }
     >
       <UserPlus className="h-4 w-4 shrink-0" aria-hidden="true" />
       Créer un compte
-    </button>
+    </NavLink>
     <div className="grid grid-cols-2 gap-2">
       {[
         { tab: 'login', label: 'Connexion', icon: LogIn },
         { tab: 'join', label: 'Rejoindre', icon: Users }
       ].map(({ tab, label, icon: Icon }) => (
-        <button
+        <NavLink
           key={tab}
-          type="button"
-          onClick={() => onSelect(tab)}
-          aria-current={activeTab === tab ? 'page' : undefined}
-          className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${focusRing} ${
-            activeTab === tab
-              ? 'border-blue-200 bg-blue-50 text-blue-700'
-              : 'border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
+          to={pathForTab(tab)}
+          onClick={onSelect}
+          className={({ isActive }) =>
+            `flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${focusRing} ${
+              isActive
+                ? 'border-blue-200 bg-blue-50 text-blue-700'
+                : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+            }`
+          }
         >
           <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {label}
-        </button>
+        </NavLink>
       ))}
     </div>
   </div>
@@ -364,7 +370,10 @@ VisitorActions.displayName = 'VisitorActions';
 /* ------------------------------------------------------------------ */
 
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showFloatingTrigger, badges }) => {
-  const { activeTab, setActiveTab, isAuthenticated, notifications } = useApp();
+  const { isAuthenticated, notifications } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const activeTab = tabForPath(location.pathname);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
@@ -386,12 +395,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
 
   const navigateTo = useCallback(
     (tabId: string) => {
-      setActiveTab(tabId);
+      navigate(pathForTab(tabId));
       onClose();
       scrollTop();
     },
-    [setActiveTab, onClose]
+    [navigate, onClose]
   );
+  const onNavigation = useCallback(() => {
+    onClose();
+    scrollTop();
+  }, [onClose]);
 
   const toggleCollapsed = useCallback(() => setCollapsed((value) => !value), [setCollapsed]);
 
@@ -466,11 +479,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
             <NavGroup
               key={section.label}
               section={section}
-              activeTab={activeTab}
               rail={rail}
               isFirst={index === 0}
               badges={notificationBadges}
-              onSelect={navigateTo}
+              onSelect={onNavigation}
             />
           ))}
         </nav>
@@ -515,7 +527,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
               )}
             </div>
           ) : (
-            <VisitorActions activeTab={activeTab} onSelect={navigateTo} />
+            <VisitorActions onSelect={onNavigation} />
           )}
         </div>
       </aside>
