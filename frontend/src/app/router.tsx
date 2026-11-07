@@ -1,17 +1,15 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { AppShell } from './AppShell';
 import { ProtectedRoute } from './ProtectedRoute';
 import { AppProvider } from '../context/AppContext';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
-import { AboutView } from '../components/views/AboutView';
 import { ChallengeView } from '../components/views/ChallengeView';
 import { ContactView } from '../components/views/ContactView';
 import { DataSimulatorView } from '../components/views/DataSimulatorView';
 import { EventsView } from '../components/views/EventsView';
 import { ForumView } from '../components/views/ForumView';
 import { GalleryView } from '../components/views/GalleryView';
-import { GithubCallbackView } from '../components/views/GithubCallbackView';
 import { HomeView } from '../components/views/HomeView';
 import { JoinView } from '../components/views/JoinView';
 import { LandingView } from '../components/views/LandingView';
@@ -28,8 +26,23 @@ import { RegisterView } from '../components/views/RegisterView';
 import { TalentsView } from '../components/views/TalentsView';
 import { TrainingsView } from '../components/views/TrainingsView';
 
+const AboutView = lazy(() =>
+  import('../components/views/AboutView').then(({ AboutView }) => ({
+    default: AboutView,
+  }))
+);
+const GithubCallbackView = lazy(() =>
+  import('../components/views/GithubCallbackView').then(({ GithubCallbackView }) => ({
+    default: GithubCallbackView,
+  }))
+);
+
 const routeElement = (view: React.ReactNode, label: string) => (
-  <ErrorBoundary label={label}>{view}</ErrorBoundary>
+  <ErrorBoundary label={label}>
+    <Suspense fallback={<div className="p-8 text-center" role="status">Chargement...</div>}>
+      {view}
+    </Suspense>
+  </ErrorBoundary>
 );
 
 const AppProviders: React.FC = () => (

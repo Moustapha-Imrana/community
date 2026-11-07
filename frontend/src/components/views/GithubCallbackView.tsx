@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/authService';
 import { Loader2, CheckCircle, XCircle } from 'lucide-react';
 
 export const GithubCallbackView: React.FC = () => {
-  const { loginWithTokens, setActiveTab, showToast } = useApp();
+  const { loginWithTokens, showToast } = useApp();
+  const navigate = useNavigate();
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [message, setMessage] = useState('Connexion avec GitHub en cours...');
   const callbackStarted = useRef(false);
@@ -26,21 +28,23 @@ export const GithubCallbackView: React.FC = () => {
           throw new Error('État de sécurité GitHub invalide. Relancez la connexion.');
         }
 
-        window.history.replaceState({}, document.title, '/auth/github/callback');
+        navigate('/auth/github/callback', { replace: true });
 
         if (error) {
+          sessionStorage.removeItem('auth_return_to');
           setStatus('error');
           setMessage('Autorisation GitHub refusée.');
           showToast('Connexion GitHub annulée.', 'error');
-          setTimeout(() => setActiveTab('login'), 2500);
+          setTimeout(() => navigate('/login', { replace: true }), 2500);
           return;
         }
 
         if (!code) {
+          sessionStorage.removeItem('auth_return_to');
           setStatus('error');
           setMessage('Code GitHub manquant.');
           showToast('Code d\'autorisation manquant.', 'error');
-          setTimeout(() => setActiveTab('login'), 2500);
+          setTimeout(() => navigate('/login', { replace: true }), 2500);
           return;
         }
 
@@ -64,8 +68,8 @@ export const GithubCallbackView: React.FC = () => {
             'success'
           );
 
-          window.history.replaceState({}, document.title, '/');
         } else {
+          sessionStorage.removeItem('auth_return_to');
           const errorMsg =
             (res.data as any)?.error ||
             res.message ||
@@ -74,22 +78,22 @@ export const GithubCallbackView: React.FC = () => {
           setStatus('error');
           setMessage(errorMsg);
           showToast(errorMsg, 'error');
-          setTimeout(() => setActiveTab('login'), 3000);
+          setTimeout(() => navigate('/login', { replace: true }), 3000);
         }
       } catch (err) {
+        sessionStorage.removeItem('auth_return_to');
         console.error('Erreur de callback GitHub:', err);
         setStatus('error');
         const errorMessage =
           err instanceof Error ? err.message : 'Impossible de contacter le serveur.';
         setMessage(errorMessage);
         showToast(errorMessage, 'error');
-        window.history.replaceState({}, document.title, '/');
-        setTimeout(() => setActiveTab('login'), 3000);
+        setTimeout(() => navigate('/login', { replace: true }), 3000);
       }
     };
 
     handleCallback();
-  }, [loginWithTokens, setActiveTab, showToast]);
+  }, [loginWithTokens, navigate, showToast]);
 
   return (
     <div className="min-h-dvh w-full flex items-center justify-center bg-gradient-to-br from-blue-50/70 via-white to-slate-50">

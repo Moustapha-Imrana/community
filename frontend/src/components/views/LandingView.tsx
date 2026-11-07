@@ -1,5 +1,5 @@
 import React, { memo, useEffect, useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../common/BrandLogo';
 import {
   ArrowRight,
@@ -322,7 +322,7 @@ const Honeycomb = memo(function Honeycomb() {
 /* ------------------------------------------------------------------ */
 
 export const LandingView: React.FC = () => {
-  const { setActiveTab } = useApp();
+  const navigate = useNavigate();
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -346,7 +346,7 @@ export const LandingView: React.FC = () => {
 
   const goToTab = (tab: 'login' | 'register') => {
     setMobileMenuOpen(false);
-    setActiveTab(tab);
+    navigate(`/${tab}`);
   };
 
   return (

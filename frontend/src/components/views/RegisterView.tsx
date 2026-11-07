@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/authService';
 import { GoogleAuthButton } from '../common/GoogleAuthButton';
@@ -14,7 +15,8 @@ import {
 } from 'lucide-react';
 
 export const RegisterView: React.FC = () => {
-  const { setActiveTab, showToast, loginWithTokens } = useApp();
+  const { showToast, loginWithTokens } = useApp();
+  const navigate = useNavigate();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -111,7 +113,7 @@ export const RegisterView: React.FC = () => {
         <div className="max-w-lg mx-auto w-full space-y-5 my-auto py-6 sm:p-8 rounded-3xl border border-blue-100 bg-white shadow-xl shadow-blue-900/5 ring-1 ring-blue-50 animate-step-slide">
           <div className="hidden lg:flex items-center justify-between">
             <button
-              onClick={() => setActiveTab('landing')}
+              onClick={() => navigate('/')}
               className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-blue-600 transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
@@ -305,7 +307,7 @@ export const RegisterView: React.FC = () => {
             <p className="text-xs text-slate-600">
               Vous avez déjà un compte ?{' '}
               <button
-                onClick={() => setActiveTab('login')}
+                onClick={() => navigate('/login')}
                 className="font-bold text-blue-600 hover:underline"
               >
                 Se connecter directement

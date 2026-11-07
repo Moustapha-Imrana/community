@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { authService, TalentDirectoryUser } from '../../services/authService';
 import { Search, Calendar, BookOpen, ArrowRight, X, Users } from 'lucide-react';
@@ -11,8 +12,8 @@ export const SearchModal: React.FC = () => {
     events,
     projects,
     trainingResources,
-    setActiveTab,
   } = useApp();
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [talents, setTalents] = useState<TalentDirectoryUser[]>([]);
   const [talentsLoading, setTalentsLoading] = useState(false);
@@ -102,7 +103,7 @@ export const SearchModal: React.FC = () => {
     matchingTalents.length > 0;
 
   const navigateTo = (tab: string) => {
-    setActiveTab(tab);
+    navigate(`/${tab === 'landing' ? '' : tab}`);
     setIsSearchOpen(false);
     setQuery('');
   };

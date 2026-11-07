@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/authService';
 import { ApiResponse } from '../../lib/apiClient';
@@ -33,7 +34,9 @@ const getErrorMessage = (res: ApiResponse<any>, fallback: string): string => {
 };
 
 export const LoginView: React.FC = () => {
-  const { setActiveTab, showToast, loginWithTokens } = useApp();
+  const { showToast, loginWithTokens } = useApp();
+  const navigate = useNavigate();
+  const location = useLocation();
 
   // Mode: standard 'login' or 'forgot_password'
   const [authMode, setAuthMode] = useState<'login' | 'forgot_password'>('login');
@@ -91,6 +94,17 @@ export const LoginView: React.FC = () => {
     setSocialLoading('github');
     const state = crypto.randomUUID();
     sessionStorage.setItem('github_oauth_state', state);
+    const from = (
+      location.state as {
+        from?: { pathname?: string; search?: string; hash?: string };
+      } | null
+    )?.from;
+    const fromPath = from?.pathname;
+    const returnTo =
+      fromPath?.startsWith('/') && !fromPath.startsWith('//')
+        ? `${fromPath}${from?.search ?? ''}${from?.hash ?? ''}`
+        : '/home';
+    sessionStorage.setItem('auth_return_to', returnTo);
 
     const params = new URLSearchParams({
       client_id: clientId,
@@ -260,7 +274,7 @@ export const LoginView: React.FC = () => {
             <>
               <div className="hidden lg:flex items-center justify-between">
                 <button
-                  onClick={() => setActiveTab('landing')}
+                  onClick={() => navigate('/')}
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-blue-600 transition"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
@@ -405,7 +419,7 @@ export const LoginView: React.FC = () => {
                 <p className="text-xs text-slate-600">
                   Vous n'avez pas encore de compte ?{' '}
                   <button
-                    onClick={() => setActiveTab('register')}
+                    onClick={() => navigate('/register')}
                     className="font-bold text-blue-600 hover:underline"
                   >
                     Créer un compte gratuitement

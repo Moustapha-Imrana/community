@@ -1,5 +1,4 @@
 import React from 'react';
-import { useApp } from '../../context/AppContext';
 import {
   Target,
   Compass,
@@ -7,8 +6,6 @@ import {
 } from 'lucide-react';
 
 export const AboutView: React.FC = () => {
-  const { setActiveTab } = useApp();
-
   const team = [
     {
       name: 'Moussa Abdoulaye',

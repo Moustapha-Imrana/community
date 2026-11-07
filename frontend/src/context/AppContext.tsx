@@ -259,7 +259,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setAccessToken(access);
     setHasSession(true);
     setUser(newUser);
-    if (redirectToHome) setActiveTab('home');
+    if (redirectToHome) {
+      let destination = '/home';
+      const state = location.state as {
+        from?: { pathname?: string; search?: string; hash?: string };
+      } | null;
+      const requestedPath = state?.from?.pathname;
+
+      if (location.pathname === '/auth/github/callback') {
+        const savedPath = sessionStorage.getItem('auth_return_to');
+        sessionStorage.removeItem('auth_return_to');
+        if (savedPath?.startsWith('/') && !savedPath.startsWith('//')) {
+          destination = savedPath;
+        }
+      } else if (requestedPath?.startsWith('/') && !requestedPath.startsWith('//')) {
+        destination = `${requestedPath}${state?.from?.search ?? ''}${state?.from?.hash ?? ''}`;
+      }
+
+      navigate(destination, { replace: true });
+    }
   };
 
   const logout = async (revokeToken = true) => {
