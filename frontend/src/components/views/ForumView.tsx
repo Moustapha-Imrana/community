@@ -17,6 +17,9 @@ export const ForumView: React.FC = () => {
     forumQuestions,
     forumQuestionsLoading,
     forumQuestionsError,
+    forumHasNextPage,
+    forumLoadingMore,
+    loadMoreForumQuestions,
     addForumQuestion,
     upvoteForumQuestion,
     refreshForumQuestions,
@@ -434,6 +437,22 @@ export const ForumView: React.FC = () => {
           </div>
         ))}
       </div>
+
+      {forumHasNextPage && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => void loadMoreForumQuestions().catch((error) => {
+              console.error('Impossible de charger la suite du forum.', error);
+              showToast('Impossible de charger la suite du forum.', 'error');
+            })}
+            disabled={forumLoadingMore}
+            className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          >
+            {forumLoadingMore ? 'Chargement…' : 'Afficher plus de discussions'}
+          </button>
+        </div>
+      )}
 
       {/* Discussion Detail Modal */}
       {activeQuestion && (

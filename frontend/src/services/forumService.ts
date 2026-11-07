@@ -1,4 +1,4 @@
-import { ApiResponse, apiClient } from '../lib/apiClient';
+import { ApiPage, ApiResponse, apiClient, RequestOptions } from '../lib/apiClient';
 import { ForumAnswer, ForumQuestion } from '../types';
 
 interface ForumQuestionResponse {
@@ -55,11 +55,19 @@ const mapAnswer = (answer: ForumAnswerResponse): ForumAnswer => ({
 });
 
 export const forumService = {
-  async getQuestions(): Promise<ApiResponse<ForumQuestion[]>> {
-    const response = await apiClient.getList<ForumQuestionResponse>('/forum/questions/');
+  async getQuestionsPage(
+    page: number,
+    options?: RequestOptions
+  ): Promise<ApiResponse<ApiPage<ForumQuestion>>> {
+    const response = await apiClient.getPage<ForumQuestionResponse>(
+      `/forum/questions/?page=${page}`,
+      options
+    );
     return {
       ...response,
-      data: response.data?.map(mapQuestion) ?? null,
+      data: response.data
+        ? { ...response.data, results: response.data.results.map(mapQuestion) }
+        : null,
     };
   },
 

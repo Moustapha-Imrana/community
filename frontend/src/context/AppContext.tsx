@@ -48,6 +48,9 @@ interface AppDataContextType {
   forumQuestions: ForumQuestion[];
   forumQuestionsLoading: boolean;
   forumQuestionsError: string | null;
+  forumHasNextPage: boolean;
+  forumLoadingMore: boolean;
+  loadMoreForumQuestions: () => Promise<void>;
   registrations: MyEventRegistration[];
   registrationsLoading: boolean;
   registrationsError: string | null;
@@ -139,6 +142,35 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const loadMoreEvents = useCallback(async () => {
     await eventsQuery.fetchNextPage();
   }, [eventsQuery.fetchNextPage]);
+  const forumQuery = useInfiniteQuery({
+    queryKey: queryKeys.forum.questions(user?.id),
+    enabled: isAuthenticated && Boolean(user),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      requireApiData(await forumService.getQuestionsPage(pageParam, { signal })),
+    getNextPageParam: (lastPage) => {
+      if (!lastPage.next) return undefined;
+      const nextPage = Number(
+        new URL(lastPage.next, window.location.origin).searchParams.get('page')
+      );
+      return Number.isInteger(nextPage) && nextPage > 0 ? nextPage : undefined;
+    },
+  });
+  const forumQuestions = useMemo(
+    () => forumQuery.data?.pages.flatMap((page) => page.results) ?? [],
+    [forumQuery.data]
+  );
+  const forumQuestionsLoading = forumQuery.isLoading;
+  const forumQuestionsError = forumQuery.error instanceof Error
+    ? forumQuery.error.message
+    : forumQuery.error
+      ? 'Impossible de charger le forum.'
+      : null;
+  const forumHasNextPage = forumQuery.hasNextPage ?? false;
+  const forumLoadingMore = forumQuery.isFetchingNextPage;
+  const loadMoreForumQuestions = useCallback(async () => {
+    await forumQuery.fetchNextPage();
+  }, [forumQuery.fetchNextPage]);
   const [projects, setProjects] = useState<ApiCommunityProject[]>([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState<string | null>(null);
@@ -148,9 +180,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [trainingPath, setTrainingPath] = useState<TrainingPathStep[]>([]);
   const [trainingPathLoading, setTrainingPathLoading] = useState(true);
   const [trainingPathError, setTrainingPathError] = useState<string | null>(null);
-  const [forumQuestions, setForumQuestions] = useState<ForumQuestion[]>([]);
-  const [forumQuestionsLoading, setForumQuestionsLoading] = useState(true);
-  const [forumQuestionsError, setForumQuestionsError] = useState<string | null>(null);
   const [registrations, setRegistrations] = useState<MyEventRegistration[]>([]);
   const [registrationsLoading, setRegistrationsLoading] = useState(true);
   const [registrationsError, setRegistrationsError] = useState<string | null>(null);
@@ -177,25 +206,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const response = await pollService.submitTopicSuggestion(topic);
     if (response.code !== 201) {
       throw new Error(response.message || 'Impossible de transmettre votre suggestion.');
-    }
-  }, []);
-
-  const refreshForumQuestions = useCallback(async () => {
-    setForumQuestionsLoading(true);
-    setForumQuestionsError(null);
-    try {
-      const response = await forumService.getQuestions();
-      if (response.code !== 200 || !response.data) {
-        throw new Error(response.message || 'Impossible de charger le forum.');
-      }
-      setForumQuestions(response.data);
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Impossible de charger le forum.';
-      setForumQuestionsError(message);
-      throw error;
-    } finally {
-      setForumQuestionsLoading(false);
     }
   }, []);
 
@@ -349,44 +359,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   useEffect(() => {
     let cancelled = false;
-    if (!isAuthenticated || !user) {
-      setForumQuestions([]);
-      setForumQuestionsError(null);
-      setForumQuestionsLoading(false);
-      return;
-    }
-
-    const loadQuestions = async () => {
-      setForumQuestionsLoading(true);
-      setForumQuestionsError(null);
-      try {
-        const response = await forumService.getQuestions();
-        if (cancelled) return;
-        if (response.code !== 200 || !response.data) {
-          throw new Error(response.message || 'Impossible de charger le forum.');
-        }
-        setForumQuestions(response.data);
-      } catch (error) {
-        console.error('Impossible de charger les questions du forum.', error);
-        if (!cancelled) {
-          setForumQuestionsError(
-            error instanceof Error ? error.message : 'Impossible de charger le forum.'
-          );
-          showToast('Impossible de charger le forum.', 'error');
-        }
-      } finally {
-        if (!cancelled) setForumQuestionsLoading(false);
-      }
-    };
-
-    void loadQuestions();
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated, user?.id]);
-
-  useEffect(() => {
-    let cancelled = false;
     trainingService.getResources()
       .then((response) => {
         if (response.code !== 200 || !response.data) {
@@ -487,27 +459,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     };
   }, [isAuthenticated, user?.id]);
 
+  const refreshForumQuestions = useCallback(async () => {
+    const result = await forumQuery.refetch();
+    if (result.error) throw result.error;
+  }, [forumQuery.refetch]);
+
   const addForumQuestion = useCallback(async (title: string, content: string, tags: string[]) => {
     const response = await forumService.createQuestion({ title, content, tags });
     if (response.code !== 201 || !response.data) {
       throw new Error(response.message || 'Impossible de publier la question.');
     }
-    setForumQuestionsError(null);
-    setForumQuestions((questions) => [response.data!, ...questions]);
-  }, []);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.forum.all });
+  }, [queryClient]);
 
   const upvoteForumQuestion = useCallback(async (questionId: string) => {
     const response = await forumService.toggleQuestionVote(questionId);
     if (response.code !== 200 || !response.data) {
       throw new Error(response.message || 'Impossible de voter pour cette question.');
     }
-    setForumQuestionsError(null);
-    setForumQuestions((questions) =>
-      questions.map((question) =>
-        question.id === questionId ? response.data! : question
-      )
-    );
-  }, []);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.forum.all });
+  }, [queryClient]);
 
   const registerForEvent = useCallback(async (
     eventId: string,
@@ -556,6 +527,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       forumQuestions,
       forumQuestionsLoading,
       forumQuestionsError,
+      forumHasNextPage,
+      forumLoadingMore,
+      loadMoreForumQuestions,
       registrations,
       registrationsLoading,
       registrationsError,
@@ -586,11 +560,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       eventsLoading,
       forumQuestions,
       forumQuestionsError,
+      forumHasNextPage,
       forumQuestionsLoading,
+      forumLoadingMore,
       hasVotedPoll,
       markAllNotificationsRead,
       markNotificationRead,
       loadMoreEvents,
+      loadMoreForumQuestions,
       notifications,
       notificationsError,
       notificationsLoading,

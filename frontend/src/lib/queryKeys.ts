@@ -26,7 +26,8 @@ export const queryKeys = {
   },
   forum: {
     all: ['forum'] as const,
-    questions: () => [...queryKeys.forum.all, 'questions'] as const,
+    questions: (userId?: string) =>
+      [...queryKeys.forum.all, 'questions', userId] as const,
     answers: (questionId: string) =>
       [...queryKeys.forum.all, 'answers', questionId] as const,
   },
