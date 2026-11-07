@@ -116,8 +116,14 @@ export const projectService = {
   /**
    * Récupère la liste des demandes de contribution pour un projet spécifique (réservé au créateur)
    */
-  async getProjectContributions(projectId: string): Promise<ApiResponse<ProjectContribution[]>> {
-    return apiClient.getList<ProjectContribution>(`/projects/${projectId}/contributions/`);
+  async getProjectContributions(
+    projectId: string,
+    options?: RequestOptions
+  ): Promise<ApiResponse<ProjectContribution[]>> {
+    return apiClient.getList<ProjectContribution>(
+      `/projects/${projectId}/contributions/`,
+      options
+    );
   },
 
   /**
@@ -130,7 +136,7 @@ export const projectService = {
   /**
    * Récupère la liste des demandes de contribution envoyées par l'utilisateur connecté
    */
-  async getUserContributions(): Promise<ApiResponse<ProjectContribution[]>> {
-    return apiClient.getList<ProjectContribution>('/my-contributions/');
+  async getUserContributions(options?: RequestOptions): Promise<ApiResponse<ProjectContribution[]>> {
+    return apiClient.getList<ProjectContribution>('/my-contributions/', options);
   },
 };

@@ -17,7 +17,7 @@ export const queryKeys = {
     detail: (id: string) => [...queryKeys.projects.all, 'detail', id] as const,
     contributions: (id: string) =>
       [...queryKeys.projects.all, 'contributions', id] as const,
-    mine: ['projects', 'my-contributions'] as const,
+    mine: (userId?: string) => [...queryKeys.projects.all, 'my-contributions', userId] as const,
   },
   trainings: {
     all: ['trainings'] as const,

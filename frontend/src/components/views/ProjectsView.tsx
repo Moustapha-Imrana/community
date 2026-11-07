@@ -1,6 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../context/AppContext';
 import { CommunityProject, projectService, ProjectPayload, ProjectContribution } from '../../services/projectService';
+import { ApiResponseError, requireApiData } from '../../lib/apiClient';
+import { queryKeys } from '../../lib/queryKeys';
 import {
   FolderGit2,
   Github,
@@ -21,13 +24,11 @@ import {
 } from 'lucide-react';
 
 export const ProjectsView: React.FC = () => {
-  const { user, showToast } = useApp();
-  const [projects, setProjects] = useState<CommunityProject[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const { user, showToast, projects, projectsLoading, projectsError } = useApp();
+  const queryClient = useQueryClient();
   
   // Modals states
   const [contributeProject, setContributeProject] = useState<CommunityProject | null>(null);
-  const [joining, setJoining] = useState<boolean>(false);
   const [joinMessage, setJoinMessage] = useState<string>('');
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -38,11 +39,77 @@ export const ProjectsView: React.FC = () => {
 
   // Gestion des demandes de contribution (pour le créateur)
   const [managingProject, setManagingProject] = useState<CommunityProject | null>(null);
-  const [contributions, setContributions] = useState<ProjectContribution[]>([]);
-  const [loadingContributions, setLoadingContributions] = useState<boolean>(false);
-
-  // Liste des candidatures envoyées par l'utilisateur connecté
-  const [myContributions, setMyContributions] = useState<ProjectContribution[]>([]);
+  const myContributionsQuery = useQuery({
+    queryKey: queryKeys.projects.mine(user?.id),
+    enabled: Boolean(user),
+    queryFn: async ({ signal }) =>
+      requireApiData(await projectService.getUserContributions({ signal })),
+  });
+  const myContributions = myContributionsQuery.data ?? [];
+  const contributionsQuery = useQuery({
+    queryKey: queryKeys.projects.contributions(managingProject?.id ?? ''),
+    enabled: Boolean(managingProject),
+    queryFn: async ({ signal }) => {
+      if (!managingProject) throw new Error('Aucun projet sélectionné.');
+      return requireApiData(
+        await projectService.getProjectContributions(managingProject.id, { signal })
+      );
+    },
+  });
+  const contributions = contributionsQuery.data ?? [];
+  const loadingContributions = contributionsQuery.isLoading;
+  const joinMutation = useMutation({
+    mutationFn: async ({ projectId, message }: { projectId: string; message: string }) =>
+      requireApiData(await projectService.joinProject(projectId, message)),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.projects.mine(user?.id) });
+    },
+  });
+  const joining = joinMutation.isPending;
+  const statusMutation = useMutation({
+    mutationFn: async ({
+      contributionId,
+      status,
+    }: {
+      projectId: string;
+      contributionId: string;
+      status: 'accepted' | 'rejected';
+    }) => requireApiData(await projectService.updateContributionStatus(contributionId, status)),
+    onSuccess: async (_data, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.projects.contributions(variables.projectId),
+        }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.projects.all }),
+      ]);
+    },
+  });
+  const deleteMutation = useMutation({
+    mutationFn: async (projectId: string) => {
+      const response = await projectService.deleteProject(projectId);
+      if (response.code !== 200 && response.code !== 204) requireApiData(response);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
+    },
+  });
+  const saveProjectMutation = useMutation({
+    mutationFn: async ({
+      projectId,
+      payload,
+    }: {
+      projectId: string | null;
+      payload: ProjectPayload;
+    }) => {
+      const response = projectId
+        ? await projectService.updateProject(projectId, payload)
+        : await projectService.createProject(payload);
+      return requireApiData(response, projectId ? 200 : 201);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.projects.all });
+    },
+  });
 
   // Form states
   const [formData, setFormData] = useState<ProjectPayload>({
@@ -63,29 +130,6 @@ export const ProjectsView: React.FC = () => {
   const [techInput, setTechInput] = useState('');
   const [skillInput, setSkillInput] = useState('');
 
-  // Récupération des projets et des candidatures utilisateur
-  const fetchData = async () => {
-    setLoading(true);
-    const resProjects = await projectService.getProjects();
-    if (resProjects.code === 200 && resProjects.data) {
-      setProjects(resProjects.data);
-    } else {
-      showToast("Erreur lors du chargement des projets.");
-    }
-
-    if (user) {
-      const resMyContribs = await projectService.getUserContributions();
-      if (resMyContribs.code === 200 && resMyContribs.data) {
-        setMyContributions(resMyContribs.data);
-      }
-    }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    fetchData();
-  }, [user]);
-
   // Tri des projets : ceux de l'utilisateur en premier, puis les autres
   const sortedProjects = [...projects].sort((a, b) => {
     if (!user) return 0;
@@ -104,47 +148,41 @@ export const ProjectsView: React.FC = () => {
       return;
     }
 
-    setJoining(true);
-    const res = await projectService.joinProject(project.id, joinMessage);
-    
-    if (res.code === 201 || res.code === 200) {
+    try {
+      await joinMutation.mutateAsync({ projectId: project.id, message: joinMessage });
       showToast(`Votre demande de contribution pour ${project.title} a été envoyée !`);
-      if (res.data) {
-        setMyContributions(prev => [...prev, res.data!]);
+      setContributeProject(null);
+      setJoinMessage('');
+    } catch (error) {
+      if (error instanceof ApiResponseError && error.response.code === 400) {
+        showToast('Vous avez déjà soumis une demande pour ce projet.');
+        setContributeProject(null);
+        setJoinMessage('');
+      } else {
+        showToast(error instanceof Error ? error.message : "Erreur lors de l'envoi de la demande.");
       }
-      setContributeProject(null);
-      setJoinMessage('');
-    } else if (res.code === 400 || (res as any).status === 400) {
-      showToast("Vous avez déjà soumis une demande pour ce projet.");
-      setContributeProject(null);
-      setJoinMessage('');
-    } else {
-      showToast((res as any).data?.detail || "Erreur lors de l'envoi de la demande.");
     }
-    setJoining(false);
   };
 
-  // Charger les demandes pour la modale de gestion (Créateur)
-  const handleOpenManager = async (project: CommunityProject) => {
+  const handleOpenManager = (project: CommunityProject) => {
     setManagingProject(project);
-    setLoadingContributions(true);
-    const res = await projectService.getProjectContributions(project.id);
-    if (res.code === 200 && res.data) {
-      setContributions(res.data);
-    } else {
-      showToast("Erreur lors du chargement des demandes.");
-    }
-    setLoadingContributions(false);
   };
 
   // Changer le statut d'une contribution (Accepter / Refuser)
-  const handleUpdateStatus = async (contributionId: string, newStatus: 'accepted' | 'rejected') => {
-    const res = await projectService.updateContributionStatus(contributionId, newStatus);
-    if (res.code === 200 && res.data) {
+  const handleUpdateStatus = async (
+    projectId: string,
+    contributionId: string,
+    newStatus: 'accepted' | 'rejected'
+  ) => {
+    try {
+      await statusMutation.mutateAsync({
+        projectId,
+        contributionId,
+        status: newStatus,
+      });
       showToast(newStatus === 'accepted' ? "Candidature acceptée !" : "Candidature refusée.");
-      setContributions(prev => prev.map(c => c.id === contributionId ? { ...c, status: newStatus } : c));
-    } else {
-      showToast("Erreur lors de la mise à jour du statut.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Erreur lors de la mise à jour du statut.');
     }
   };
 
@@ -152,13 +190,12 @@ export const ProjectsView: React.FC = () => {
   const confirmDeleteProject = async () => {
     if (!projectToDelete) return;
 
-    const res = await projectService.deleteProject(projectToDelete.id);
-    if (res.code === 200 || res.code === 204) {
+    try {
+      await deleteMutation.mutateAsync(projectToDelete.id);
       showToast("Projet supprimé avec succès.");
-      setProjects(prev => prev.filter(p => p.id !== projectToDelete.id));
       setProjectToDelete(null);
-    } else {
-      showToast("Erreur lors de la suppression du projet.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Erreur lors de la suppression du projet.');
     }
   };
 
@@ -210,22 +247,20 @@ export const ProjectsView: React.FC = () => {
     const payload = { ...formData, slug };
 
     if (editingProject) {
-      const res = await projectService.updateProject(editingProject.id, payload);
-      if (res.code === 200 && res.data) {
+      try {
+        await saveProjectMutation.mutateAsync({ projectId: editingProject.id, payload });
         showToast("Projet mis à jour avec succès !");
-        setProjects(prev => prev.map(p => p.id === editingProject.id ? res.data! : p));
         setIsModalOpen(false);
-      } else {
-        showToast("Erreur lors de la mise à jour du projet.");
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'Erreur lors de la mise à jour du projet.');
       }
     } else {
-      const res = await projectService.createProject(payload);
-      if (res.code === 201 && res.data) {
+      try {
+        await saveProjectMutation.mutateAsync({ projectId: null, payload });
         showToast("Projet créé avec succès !");
-        setProjects(prev => [res.data!, ...prev]);
         setIsModalOpen(false);
-      } else {
-        showToast("Erreur lors de la création du projet.");
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'Erreur lors de la création du projet.');
       }
     }
   };
@@ -274,9 +309,20 @@ export const ProjectsView: React.FC = () => {
       </div>
 
       {/* Loading State */}
-      {loading ? (
+      {projectsLoading ? (
         <div className="flex justify-center items-center py-20">
           <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+        </div>
+      ) : projectsError ? (
+        <div className="space-y-3 py-12 text-center" role="alert">
+          <p className="text-sm text-red-700">{projectsError}</p>
+          <button
+            type="button"
+            onClick={() => void queryClient.invalidateQueries({ queryKey: queryKeys.projects.list() })}
+            className="text-sm font-semibold text-blue-700 hover:text-blue-800"
+          >
+            Réessayer
+          </button>
         </div>
       ) : sortedProjects.length === 0 ? (
         <div className="text-center py-20 text-slate-500 text-sm">
@@ -444,7 +490,22 @@ export const ProjectsView: React.FC = () => {
               </button>
             </div>
 
-            {loadingContributions ? (
+            {contributionsQuery.error ? (
+              <div className="space-y-2 py-8 text-center" role="alert">
+                <p className="text-sm text-red-700">
+                  {contributionsQuery.error instanceof Error
+                    ? contributionsQuery.error.message
+                    : 'Impossible de charger les demandes.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void contributionsQuery.refetch()}
+                  className="text-xs font-semibold text-blue-700"
+                >
+                  Réessayer
+                </button>
+              </div>
+            ) : loadingContributions ? (
               <div className="flex justify-center py-10">
                 <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
               </div>
@@ -478,7 +539,7 @@ export const ProjectsView: React.FC = () => {
                     <div className="flex items-center justify-end gap-2 pt-1">
                       {contrib.status !== 'accepted' && (
                         <button
-                          onClick={() => handleUpdateStatus(contrib.id, 'accepted')}
+                          onClick={() => handleUpdateStatus(managingProject.id, contrib.id, 'accepted')}
                           className="px-3 py-1 rounded-xl text-xs font-bold bg-green-600 hover:bg-green-700 text-white flex items-center gap-1 transition"
                         >
                           <Check className="w-3.5 h-3.5" /> Accepter
@@ -486,7 +547,7 @@ export const ProjectsView: React.FC = () => {
                       )}
                       {contrib.status !== 'rejected' && (
                         <button
-                          onClick={() => handleUpdateStatus(contrib.id, 'rejected')}
+                          onClick={() => handleUpdateStatus(managingProject.id, contrib.id, 'rejected')}
                           className="px-3 py-1 rounded-xl text-xs font-bold bg-red-100 hover:bg-red-200 text-red-700 flex items-center gap-1 transition"
                         >
                           <Ban className="w-3.5 h-3.5" /> Refuser
