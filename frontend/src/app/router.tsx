@@ -7,7 +7,6 @@ import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { LandingView } from '../components/views/LandingView';
 import { LoginView } from '../components/views/LoginView';
 import { NotFoundView } from '../components/views/NotFoundView';
-import { PollView } from '../components/views/PollView';
 import { ProjectsView } from '../components/views/ProjectsView';
 import { RegisterView } from '../components/views/RegisterView';
 import { TalentsView } from '../components/views/TalentsView';
@@ -86,6 +85,11 @@ const NewsView = lazy(() =>
 const PartnersView = lazy(() =>
   import('../components/views/PartnersView').then(({ PartnersView }) => ({
     default: PartnersView,
+  }))
+);
+const PollView = lazy(() =>
+  import('../components/views/PollView').then(({ PollView }) => ({
+    default: PollView,
   }))
 );
 
