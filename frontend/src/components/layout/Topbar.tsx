@@ -294,7 +294,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
   } = useApp();
   const routeLocation = useLocation();
   const navigate = useNavigate();
-  const activeTab = tabForPath(routeLocation.pathname);
+  const routeTab = tabForPath(routeLocation.pathname);
   const [open, setOpen] = useState(false);
   const [avatarUnavailable, setAvatarUnavailable] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -368,8 +368,8 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
     []
   );
 
-  const pageLabel = pageLabels[activeTab] ?? 'La Cellule';
-  const isHome = activeTab === 'home';
+  const pageLabel = pageLabels[routeTab] ?? 'La Cellule';
+  const isHome = routeTab === 'home';
   const location = [currentUser?.title, currentUser?.city].filter(Boolean).join(' • ');
 
   return (
@@ -440,7 +440,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
           <button
             type="button"
             onClick={() => navigateTo('events')}
-            className={`${ghostButton} ${activeTab === 'events' ? 'bg-blue-50 text-blue-700' : ''}`}
+            className={`${ghostButton} ${routeTab === 'events' ? 'bg-blue-50 text-blue-700' : ''}`}
             aria-label="Voir les événements"
             title="Événements"
           >

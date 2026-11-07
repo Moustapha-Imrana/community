@@ -373,7 +373,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
   const { isAuthenticated, notifications } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
-  const activeTab = tabForPath(location.pathname);
+  const routeTab = tabForPath(location.pathname);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
@@ -494,13 +494,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
               <button
                 type="button"
                 onClick={() => navigateTo('contact')}
-                aria-current={activeTab === 'contact' ? 'page' : undefined}
+                aria-current={routeTab === 'contact' ? 'page' : undefined}
                 title="Aide et support"
                 aria-label="Aide et support"
                 className={`flex items-center rounded-lg text-xs font-medium transition-colors ${focusRing} ${
                   rail ? 'h-9 w-9 justify-center' : 'h-9 min-w-0 flex-1 gap-2.5 px-3'
                 } ${
-                  activeTab === 'contact'
+                  routeTab === 'contact'
                     ? 'bg-blue-50 text-blue-700'
                     : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
                 }`}
