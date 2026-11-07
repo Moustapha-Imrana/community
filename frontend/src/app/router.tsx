@@ -6,7 +6,6 @@ import { AppProvider } from '../context/AppContext';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { LandingView } from '../components/views/LandingView';
 import { LoginView } from '../components/views/LoginView';
-import { NewsView } from '../components/views/NewsView';
 import { NotFoundView } from '../components/views/NotFoundView';
 import { PartnersView } from '../components/views/PartnersView';
 import { PollView } from '../components/views/PollView';
@@ -78,6 +77,11 @@ const ForumView = lazy(() =>
 const MemberSpaceView = lazy(() =>
   import('../components/views/MemberSpaceView').then(({ MemberSpaceView }) => ({
     default: MemberSpaceView,
+  }))
+);
+const NewsView = lazy(() =>
+  import('../components/views/NewsView').then(({ NewsView }) => ({
+    default: NewsView,
   }))
 );
 
