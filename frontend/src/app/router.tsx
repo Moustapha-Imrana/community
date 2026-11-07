@@ -13,7 +13,6 @@ import { JoinView } from '../components/views/JoinView';
 import { LandingView } from '../components/views/LandingView';
 import { LoginView } from '../components/views/LoginView';
 import { MemberSpaceView } from '../components/views/MemberSpaceView';
-import { MessagesView } from '../components/views/MessagesView';
 import { NewsView } from '../components/views/NewsView';
 import { NotFoundView } from '../components/views/NotFoundView';
 import { PartnersView } from '../components/views/PartnersView';
@@ -42,6 +41,11 @@ const ChallengeView = lazy(() =>
 const GalleryView = lazy(() =>
   import('../components/views/GalleryView').then(({ GalleryView }) => ({
     default: GalleryView,
+  }))
+);
+const MessagesView = lazy(() =>
+  import('../components/views/MessagesView').then(({ MessagesView }) => ({
+    default: MessagesView,
   }))
 );
 
