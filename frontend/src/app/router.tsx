@@ -4,7 +4,6 @@ import { AppShell } from './AppShell';
 import { ProtectedRoute } from './ProtectedRoute';
 import { AppProvider } from '../context/AppContext';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
-import { ChallengeView } from '../components/views/ChallengeView';
 import { ContactView } from '../components/views/ContactView';
 import { DataSimulatorView } from '../components/views/DataSimulatorView';
 import { EventsView } from '../components/views/EventsView';
@@ -34,6 +33,11 @@ const AboutView = lazy(() =>
 const GithubCallbackView = lazy(() =>
   import('../components/views/GithubCallbackView').then(({ GithubCallbackView }) => ({
     default: GithubCallbackView,
+  }))
+);
+const ChallengeView = lazy(() =>
+  import('../components/views/ChallengeView').then(({ ChallengeView }) => ({
+    default: ChallengeView,
   }))
 );
 
