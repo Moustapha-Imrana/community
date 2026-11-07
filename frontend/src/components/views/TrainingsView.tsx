@@ -1,8 +1,11 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import ReactMarkdown from 'react-markdown';
 import { useApp } from '../../context/AppContext';
 import { TrainingResource } from '../../types';
 import { trainingService } from '../../services/trainingService';
+import { queryKeys } from '../../lib/queryKeys';
+import { requireApiData } from '../../lib/apiClient';
 import {
   Download,
   FileText,
@@ -18,22 +21,39 @@ export const TrainingsView: React.FC = () => {
     trainingPathError,
     showToast,
   } = useApp();
+  const queryClient = useQueryClient();
   const [selectedResource, setSelectedResource] = useState<TrainingResource | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState<string | null>(null);
   const [downloadingResourceId, setDownloadingResourceId] = useState<string | null>(null);
-  const detailRequestId = useRef(0);
+  const resourceQuery = useQuery({
+    queryKey: queryKeys.trainings.detail(selectedResource?.id ?? ''),
+    enabled: Boolean(selectedResource),
+    queryFn: async ({ signal }) => {
+      if (!selectedResource) throw new Error('Aucune fiche sélectionnée.');
+      return requireApiData(
+        await trainingService.getResource(selectedResource.id, { signal })
+      );
+    },
+  });
+  const detailLoading = resourceQuery.isLoading;
+  const detailError = resourceQuery.error instanceof Error
+    ? resourceQuery.error.message
+    : resourceQuery.error
+      ? 'Impossible de charger cette fiche.'
+      : null;
+  const displayedResource = resourceQuery.data ?? selectedResource;
 
   const handleDownload = async (resource: TrainingResource) => {
     setDownloadingResourceId(resource.id);
     try {
       let markdown = resource.contentMarkdown;
       if (!markdown) {
-        const response = await trainingService.getResource(resource.id);
-        if (response.code !== 200 || !response.data?.contentMarkdown) {
-          throw new Error(response.message || 'Impossible de télécharger cette fiche.');
-        }
-        markdown = response.data.contentMarkdown;
+        const detail = await queryClient.fetchQuery({
+          queryKey: queryKeys.trainings.detail(resource.id),
+          queryFn: async ({ signal }) =>
+            requireApiData(await trainingService.getResource(resource.id, { signal })),
+        });
+        if (!detail.contentMarkdown) throw new Error('Impossible de télécharger cette fiche.');
+        markdown = detail.contentMarkdown;
       }
 
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
@@ -57,34 +77,8 @@ export const TrainingsView: React.FC = () => {
     }
   };
 
-  const handleOpenResource = async (resource: TrainingResource) => {
-    const requestId = ++detailRequestId.current;
-    setSelectedResource(resource);
-    setDetailLoading(true);
-    setDetailError(null);
-    try {
-      const response = await trainingService.getResource(resource.id);
-      if (response.code !== 200 || !response.data) {
-        throw new Error(response.message || 'Impossible de charger cette fiche.');
-      }
-      if (requestId === detailRequestId.current) setSelectedResource(response.data);
-    } catch (error) {
-      console.error('Erreur lors du chargement de la fiche de formation.', error);
-      if (requestId === detailRequestId.current) {
-        setDetailError(
-          error instanceof Error ? error.message : 'Impossible de charger cette fiche.'
-        );
-      }
-    } finally {
-      if (requestId === detailRequestId.current) setDetailLoading(false);
-    }
-  };
-
   const closeResource = () => {
-    detailRequestId.current += 1;
     setSelectedResource(null);
-    setDetailError(null);
-    setDetailLoading(false);
   };
 
   return (
@@ -214,7 +208,7 @@ export const TrainingsView: React.FC = () => {
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                 <button
-                  onClick={() => void handleOpenResource(resource)}
+                  onClick={() => setSelectedResource(resource)}
                   className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1"
                 >
                   <FileText className="w-3.5 h-3.5" />
@@ -236,16 +230,16 @@ export const TrainingsView: React.FC = () => {
       </div>
 
       {/* Resource Modal Reader */}
-      {selectedResource && (
+      {displayedResource && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="max-w-2xl w-full bg-white rounded-3xl p-6 sm:p-8 space-y-5 shadow-2xl border border-slate-200 animate-fade-in max-h-[85vh] overflow-y-auto">
             <div className="flex items-start justify-between pb-4 border-b border-slate-100">
               <div>
                 <span className="text-xs font-mono text-blue-700 font-bold">
-                  Fiche #{selectedResource.id} • {selectedResource.downloadSizeKb} Ko
+                  Fiche #{displayedResource.id} • {displayedResource.downloadSizeKb} Ko
                 </span>
                 <h3 className="text-lg font-bold text-slate-900 mt-1">
-                  {selectedResource.title}
+                  {displayedResource.title}
                 </h3>
               </div>
               <button
@@ -259,7 +253,7 @@ export const TrainingsView: React.FC = () => {
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-800 leading-relaxed max-h-96 overflow-y-auto">
               {detailLoading && <p role="status">Chargement du contenu…</p>}
               {detailError && <p className="text-red-700" role="alert">{detailError}</p>}
-              {selectedResource.contentMarkdown && (
+              {displayedResource.contentMarkdown && (
                 <ReactMarkdown
                   components={{
                     h1: ({ children }) => <h1 className="mb-3 text-lg font-bold text-slate-900">{children}</h1>,
@@ -276,14 +270,14 @@ export const TrainingsView: React.FC = () => {
                     ),
                   }}
                 >
-                  {selectedResource.contentMarkdown}
+                  {displayedResource.contentMarkdown}
                 </ReactMarkdown>
               )}
             </div>
 
             <div className="flex items-center justify-between pt-2">
               <span className="text-xs text-slate-500">
-                Formateur : {selectedResource.instructor}
+                Formateur : {displayedResource.instructor}
               </span>
               <div className="flex gap-2">
                 <button
@@ -293,12 +287,12 @@ export const TrainingsView: React.FC = () => {
                   Fermer
                 </button>
                 <button
-                  onClick={() => void handleDownload(selectedResource)}
-                  disabled={downloadingResourceId === selectedResource.id || detailLoading}
+                  onClick={() => void handleDownload(displayedResource)}
+                  disabled={downloadingResourceId === displayedResource.id || detailLoading}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white shadow-xs flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>{downloadingResourceId === selectedResource.id ? 'Téléchargement…' : 'Télécharger .md'}</span>
+                  <span>{downloadingResourceId === displayedResource.id ? 'Téléchargement…' : 'Télécharger .md'}</span>
                 </button>
               </div>
             </div>

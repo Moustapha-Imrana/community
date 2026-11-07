@@ -46,9 +46,13 @@ export const trainingService = {
     };
   },
 
-  async getResource(resourceId: string): Promise<ApiResponse<TrainingResource>> {
+  async getResource(
+    resourceId: string,
+    options?: RequestOptions
+  ): Promise<ApiResponse<TrainingResource>> {
     const response = await apiClient.get<TrainingResourceResponse>(
-      `/trainings/resources/${encodeURIComponent(resourceId)}/`
+      `/trainings/resources/${encodeURIComponent(resourceId)}/`,
+      options
     );
     return {
       ...response,
