@@ -38,7 +38,7 @@ export const queryKeys = {
       [...queryKeys.notifications.all, 'list', userId] as const,
   },
   poll: {
-    workshop: ['poll', 'workshop'] as const,
+    workshop: (userId?: string) => ['poll', 'workshop', userId] as const,
   },
   partners: {
     all: ['partners'] as const,

@@ -235,7 +235,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ? 'Impossible de charger les notifications.'
       : null;
   const pollQuery = useQuery({
-    queryKey: queryKeys.poll.workshop,
+    queryKey: queryKeys.poll.workshop(user?.id),
     enabled: isAuthenticated && Boolean(user),
     queryFn: async ({ signal }) =>
       requireApiData(await pollService.getWorkshopPoll({ signal })),
@@ -256,17 +256,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (response.code !== 200 || !response.data) {
       throw new Error(response.message || 'Impossible d’enregistrer votre vote.');
     }
-    queryClient.setQueryData<WorkshopPollState>(queryKeys.poll.workshop, response.data);
-    await queryClient.invalidateQueries({ queryKey: queryKeys.poll.workshop });
-  }, [hasVotedPoll, queryClient]);
+    queryClient.setQueryData<WorkshopPollState>(
+      queryKeys.poll.workshop(user?.id),
+      response.data
+    );
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.poll.workshop(user?.id),
+    });
+  }, [hasVotedPoll, queryClient, user?.id]);
 
   const submitWorkshopSuggestion = useCallback(async (topic: string) => {
     const response = await pollService.submitTopicSuggestion(topic);
     if (response.code !== 201) {
       throw new Error(response.message || 'Impossible de transmettre votre suggestion.');
     }
-    await queryClient.invalidateQueries({ queryKey: queryKeys.poll.workshop });
-  }, [queryClient]);
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.poll.workshop(user?.id),
+    });
+  }, [queryClient, user?.id]);
 
   const refreshNotifications = useCallback(async () => {
     const result = await notificationsQuery.refetch();
