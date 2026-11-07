@@ -8,7 +8,6 @@ import { LandingView } from '../components/views/LandingView';
 import { LoginView } from '../components/views/LoginView';
 import { NotFoundView } from '../components/views/NotFoundView';
 import { RegisterView } from '../components/views/RegisterView';
-import { TrainingsView } from '../components/views/TrainingsView';
 
 const AboutView = lazy(() =>
   import('../components/views/AboutView').then(({ AboutView }) => ({
@@ -98,6 +97,11 @@ const ProjectsView = lazy(() =>
 const TalentsView = lazy(() =>
   import('../components/views/TalentsView').then(({ TalentsView }) => ({
     default: TalentsView,
+  }))
+);
+const TrainingsView = lazy(() =>
+  import('../components/views/TrainingsView').then(({ TrainingsView }) => ({
+    default: TrainingsView,
   }))
 );
 
