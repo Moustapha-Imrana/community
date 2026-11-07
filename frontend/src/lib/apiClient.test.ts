@@ -128,4 +128,24 @@ describe('ApiClient token refresh', () => {
     expect(storage.getItem('access_token')).toBeNull();
     expect(storage.getItem('refresh_token')).toBeNull();
   });
+
+  it('does not automatically follow next links for ordinary list requests', async () => {
+    const fetchMock = vi.fn(async () =>
+      jsonResponse(200, {
+        count: 2,
+        next: 'https://api.example.test/items/?page=2',
+        previous: null,
+        results: [{ id: 1 }],
+      })
+    );
+    vi.stubGlobal('localStorage', createStorage());
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await new ApiClient('https://api.example.test')
+      .getFirstPageList<{ id: number }>('/items/');
+
+    expect(response.data).toEqual([{ id: 1 }]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

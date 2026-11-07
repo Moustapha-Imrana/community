@@ -308,62 +308,27 @@ export class ApiClient {
     return { ...response, data: response.data };
   }
 
-  async getList<T>(endpoint: string, options?: RequestOptions): Promise<ApiResponse<T[]>> {
-    const visited = new Set<string>();
-    const results: T[] = [];
-    let currentEndpoint = endpoint;
-    let firstResponse: ApiResponse<T[] | ApiPage<T>> | null = null;
-
-    while (true) {
-      if (visited.has(currentEndpoint)) {
-        throw new Error(`Pagination API cyclique détectée pour ${endpoint}.`);
-      }
-      visited.add(currentEndpoint);
-
-      const response = await this.get<T[] | ApiPage<T>>(currentEndpoint, options);
-      firstResponse ??= response;
-      if (response.code < 200 || response.code >= 300 || response.data === null) {
-        if (currentEndpoint === endpoint) {
-          return { ...response, data: null };
-        }
-        throw new Error(
-          `Impossible de charger une page supplémentaire de ${endpoint} : ${response.message}`
-        );
-      }
-
-      if (Array.isArray(response.data)) {
-        results.push(...response.data);
-        break;
-      }
-
-      if (!Array.isArray(response.data.results)) {
-        throw new Error(`Format de pagination invalide pour ${endpoint}.`);
-      }
-      results.push(...response.data.results);
-
-      if (!response.data.next) {
-        break;
-      }
-
-      const currentUrl = new URL(
-        `${this.baseUrl}${currentEndpoint}`,
-        window.location.origin
-      );
-      const nextUrl = new URL(response.data.next, currentUrl);
-      if (
-        nextUrl.origin !== currentUrl.origin ||
-        nextUrl.pathname !== currentUrl.pathname
-      ) {
-        throw new Error(`Lien de pagination hors endpoint pour ${endpoint}.`);
-      }
-      const endpointPath = endpoint.split('?')[0] ?? endpoint;
-      currentEndpoint = `${endpointPath}${nextUrl.search}`;
+  async getFirstPageList<T>(
+    endpoint: string,
+    options?: RequestOptions
+  ): Promise<ApiResponse<T[]>> {
+    const response = await this.get<T[] | ApiPage<T>>(endpoint, options);
+    if (response.code < 200 || response.code >= 300 || response.data === null) {
+      return { ...response, data: null };
     }
 
-    if (!firstResponse) {
-      throw new Error(`Aucune réponse reçue pour ${endpoint}.`);
+    if (Array.isArray(response.data)) {
+      return { ...response, data: response.data };
     }
-    return { ...firstResponse, data: results };
+
+    if (!Array.isArray(response.data.results)) {
+      throw new ApiResponseError({
+        code: response.code,
+        message: `Format de pagination invalide pour ${endpoint}.`,
+        data: null,
+      }, endpoint);
+    }
+    return { ...response, data: response.data.results };
   }
 
   post<T = any>(

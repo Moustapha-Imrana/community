@@ -25,7 +25,7 @@ export const projectService = {
     }
 
     const query = params.toString();
-    return apiClient.getList<ApiCommunityProject>(
+    return apiClient.getFirstPageList<ApiCommunityProject>(
       `/projects/${query ? `?${query}` : ''}`,
       options
     );
@@ -73,7 +73,7 @@ export const projectService = {
     projectId: string,
     options?: RequestOptions
   ): Promise<ApiResponse<ProjectContribution[]>> {
-    return apiClient.getList<ProjectContribution>(
+    return apiClient.getFirstPageList<ProjectContribution>(
       `/projects/${projectId}/contributions/`,
       options
     );
@@ -90,6 +90,6 @@ export const projectService = {
    * Récupère la liste des demandes de contribution envoyées par l'utilisateur connecté
    */
   async getUserContributions(options?: RequestOptions): Promise<ApiResponse<ProjectContribution[]>> {
-    return apiClient.getList<ProjectContribution>('/my-contributions/', options);
+    return apiClient.getFirstPageList<ProjectContribution>('/my-contributions/', options);
   },
 };
