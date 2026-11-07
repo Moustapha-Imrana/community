@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useApp } from '../../context/AppContext';
 import { authService, TalentDirectoryUser } from '../../services/authService';
+import { queryKeys } from '../../lib/queryKeys';
+import { requireApiData } from '../../lib/apiClient';
 import {
   Users,
   Search,
@@ -46,9 +49,28 @@ const toTalentProfile = (user: TalentDirectoryUser): TalentProfile => ({
 
 export const TalentsView: React.FC = () => {
   const { user, showToast } = useApp();
-  const [talents, setTalents] = useState<TalentProfile[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const talentsQuery = useInfiniteQuery({
+    queryKey: queryKeys.auth.talentDirectory,
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      requireApiData(await authService.getTalentDirectoryPage(pageParam, { signal })),
+    getNextPageParam: (lastPage) => {
+      if (!lastPage.next) return undefined;
+      const nextPage = Number(
+        new URL(lastPage.next, window.location.origin).searchParams.get('page')
+      );
+      return Number.isInteger(nextPage) && nextPage > 0 ? nextPage : undefined;
+    },
+  });
+  const talents = useMemo(
+    () => talentsQuery.data?.pages.flatMap((page) => page.results.map(toTalentProfile)) ?? [],
+    [talentsQuery.data]
+  );
+  const loadError = talentsQuery.error instanceof Error
+    ? talentsQuery.error.message
+    : talentsQuery.error
+      ? "Impossible de charger l'annuaire."
+      : null;
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCity, setSelectedCity] = useState<string>('all');
   const [selectedSkill, setSelectedSkill] = useState<string>('all');
@@ -58,34 +80,6 @@ export const TalentsView: React.FC = () => {
   const [contactMessage, setContactMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [contactError, setContactError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadTalents = async () => {
-      try {
-        const response = await authService.getTalentDirectory();
-        if (cancelled) return;
-        if (response.code !== 200 || !response.data) {
-          setLoadError(response.message || 'Impossible de charger les profils.');
-          return;
-        }
-        setTalents(response.data.map(toTalentProfile));
-      } catch (error) {
-        console.error('Erreur lors du chargement de l’annuaire des talents :', error);
-        if (!cancelled) {
-          setLoadError('Impossible de charger les profils. Vérifiez votre connexion puis réessayez.');
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-
-    void loadTalents();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const visibleTalents = talents.filter(u => {
     if (selectedCity !== 'all' && u.city !== selectedCity) return false;
@@ -240,7 +234,7 @@ export const TalentsView: React.FC = () => {
       </div>
 
       {/* Talents Grid */}
-      {isLoading ? (
+      {talentsQuery.isLoading ? (
         <div className="py-16 text-center text-sm text-slate-500" role="status">
           Chargement des profils...
         </div>
@@ -364,7 +358,7 @@ export const TalentsView: React.FC = () => {
             ))}
           </div>
 
-          {visibleTalents.length === 0 && (
+          {visibleTalents.length === 0 && !talentsQuery.hasNextPage && (
             <div className="text-center py-16 bg-white rounded-3xl border border-slate-200 p-8 space-y-3">
               <Users className="w-10 h-10 text-slate-300 mx-auto" />
               <h3 className="font-bold text-base text-slate-900">
@@ -382,6 +376,22 @@ export const TalentsView: React.FC = () => {
                 className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-xs"
               >
                 Réinitialiser les filtres
+              </button>
+            </div>
+          )}
+
+          {talentsQuery.hasNextPage && (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => void talentsQuery.fetchNextPage().catch((error) => {
+                  console.error('Impossible de charger la suite de l’annuaire.', error);
+                  showToast('Impossible de charger la suite de l’annuaire.', 'error');
+                })}
+                disabled={talentsQuery.isFetchingNextPage}
+                className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                {talentsQuery.isFetchingNextPage ? 'Chargement…' : 'Afficher plus de profils'}
               </button>
             </div>
           )}

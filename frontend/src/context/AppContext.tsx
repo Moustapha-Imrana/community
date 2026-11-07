@@ -505,7 +505,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       );
     }
     updateUser(response.data);
-  }, [updateUser]);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.auth.talentDirectory });
+  }, [queryClient, updateUser]);
 
   const value = useMemo<AppDataContextType>(
     () => ({

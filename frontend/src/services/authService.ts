@@ -1,4 +1,4 @@
-import { apiClient, ApiResponse } from '../lib/apiClient';
+import { apiClient, ApiPage, ApiResponse, RequestOptions } from '../lib/apiClient';
 
 /**
  * Choix de la charte fait sur l'écran de connexion (case à cocher), mémorisé en sessionStorage.
@@ -103,11 +103,11 @@ export const authService = {
     return apiClient.get<User>('/auth/profile/');
   },
 
-  /**
-   * Récupère les profils publics de l'annuaire des talents.
-   */
-  async getTalentDirectory(): Promise<ApiResponse<TalentDirectoryUser[]>> {
-    return apiClient.getList<TalentDirectoryUser>('/auth/users/');
+  async getTalentDirectoryPage(
+    page: number,
+    options?: RequestOptions
+  ): Promise<ApiResponse<ApiPage<TalentDirectoryUser>>> {
+    return apiClient.getPage<TalentDirectoryUser>(`/auth/users/?page=${page}`, options);
   },
 
   /**

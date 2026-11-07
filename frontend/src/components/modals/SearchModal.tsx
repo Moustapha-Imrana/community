@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useApp } from '../../context/AppContext';
-import { authService, TalentDirectoryUser } from '../../services/authService';
+import { authService } from '../../services/authService';
+import { queryKeys } from '../../lib/queryKeys';
+import { requireApiData } from '../../lib/apiClient';
 import { Search, Calendar, BookOpen, ArrowRight, X, Users } from 'lucide-react';
 
 export const SearchModal: React.FC = () => {
@@ -15,9 +18,27 @@ export const SearchModal: React.FC = () => {
   } = useApp();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  const [talents, setTalents] = useState<TalentDirectoryUser[]>([]);
-  const [talentsLoading, setTalentsLoading] = useState(false);
-  const [talentsError, setTalentsError] = useState<string | null>(null);
+  const talentQuery = useInfiniteQuery({
+    queryKey: queryKeys.auth.talentDirectory,
+    enabled: isSearchOpen && isAuthenticated && Boolean(query.trim()),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      requireApiData(await authService.getTalentDirectoryPage(pageParam, { signal })),
+    getNextPageParam: (lastPage) => {
+      if (!lastPage.next) return undefined;
+      const nextPage = Number(
+        new URL(lastPage.next, window.location.origin).searchParams.get('page')
+      );
+      return Number.isInteger(nextPage) && nextPage > 0 ? nextPage : undefined;
+    },
+  });
+  const talents = talentQuery.data?.pages.flatMap((page) => page.results) ?? [];
+  const talentsLoading = talentQuery.isLoading;
+  const talentsError = talentQuery.error instanceof Error
+    ? talentQuery.error.message
+    : talentQuery.error
+      ? "Impossible de charger l'annuaire."
+      : null;
 
   // Handle Escape key & keyboard shortcut ⌘K
   useEffect(() => {
@@ -34,45 +55,6 @@ export const SearchModal: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isSearchOpen, setIsSearchOpen]);
 
-  useEffect(() => {
-    const searchTerm = query.trim();
-    if (!isSearchOpen || !isAuthenticated || !searchTerm) {
-      setTalents([]);
-      setTalentsLoading(false);
-      setTalentsError(null);
-      return;
-    }
-
-    let active = true;
-    const timer = window.setTimeout(async () => {
-      setTalentsLoading(true);
-      setTalentsError(null);
-      try {
-        const response = await authService.getTalentDirectory();
-        if (!active) return;
-        if (response.code !== 200 || !response.data) {
-          setTalentsError(response.message || "Impossible de charger l'annuaire.");
-          setTalents([]);
-          return;
-        }
-        setTalents(response.data);
-      } catch (error) {
-        if (!active) return;
-        setTalentsError(
-          error instanceof Error ? error.message : "Impossible de charger l'annuaire."
-        );
-        setTalents([]);
-      } finally {
-        if (active) setTalentsLoading(false);
-      }
-    }, 250);
-
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [isAuthenticated, isSearchOpen, query]);
-
   if (!isSearchOpen) return null;
 
   const q = query.trim().toLowerCase();
@@ -80,7 +62,7 @@ export const SearchModal: React.FC = () => {
   const matchingEvents = q ? events.filter(e => e.title.toLowerCase().includes(q) || e.summary.toLowerCase().includes(q)) : [];
   const matchingProjects = q ? projects.filter(p => p.title.toLowerCase().includes(q) || p.techStack.some(t => t.toLowerCase().includes(q))) : [];
   const matchingGuides = q ? trainingResources.filter(r => r.title.toLowerCase().includes(q) || r.tags.some(t => t.toLowerCase().includes(q))) : [];
-  const matchingTalents = q
+  const matchingTalents = q && isAuthenticated
     ? talents.filter((talent) =>
         [
           talent.first_name,
@@ -140,7 +122,7 @@ export const SearchModal: React.FC = () => {
             </div>
           )}
 
-          {q && !hasResults && !talentsLoading && !talentsError && (
+          {q && !hasResults && !talentsLoading && !talentsError && !talentQuery.hasNextPage && (
             <div className="py-8 text-center text-slate-500">
               {!isAuthenticated
                 ? "Connectez-vous pour rechercher dans l'annuaire des talents."
@@ -202,6 +184,19 @@ export const SearchModal: React.FC = () => {
                 </button>
               ))}
             </div>
+          )}
+
+          {q && isAuthenticated && talentQuery.hasNextPage && (
+            <button
+              type="button"
+              onClick={() => void talentQuery.fetchNextPage().catch((error) =>
+                console.error('Impossible de charger la suite des talents.', error)
+              )}
+              disabled={talentQuery.isFetchingNextPage}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 font-semibold text-slate-600 disabled:opacity-60"
+            >
+              {talentQuery.isFetchingNextPage ? 'Chargement…' : 'Charger plus de profils'}
+            </button>
           )}
 
           {matchingGuides.length > 0 && (
