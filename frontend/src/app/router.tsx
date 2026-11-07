@@ -8,7 +8,6 @@ import { ContactView } from '../components/views/ContactView';
 import { DataSimulatorView } from '../components/views/DataSimulatorView';
 import { EventsView } from '../components/views/EventsView';
 import { ForumView } from '../components/views/ForumView';
-import { HomeView } from '../components/views/HomeView';
 import { LandingView } from '../components/views/LandingView';
 import { LoginView } from '../components/views/LoginView';
 import { MemberSpaceView } from '../components/views/MemberSpaceView';
@@ -54,6 +53,11 @@ const JoinView = lazy(() =>
 const PolesView = lazy(() =>
   import('../components/views/PolesView').then(({ PolesView }) => ({
     default: PolesView,
+  }))
+);
+const HomeView = lazy(() =>
+  import('../components/views/HomeView').then(({ HomeView }) => ({
+    default: HomeView,
   }))
 );
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import {
   Calendar,
@@ -20,7 +21,6 @@ import { EventRegisterModal } from '../modals/EventRegisterModal';
 export const HomeView: React.FC = () => {
   const {
     currentUser,
-    setActiveTab,
     events,
     eventsLoading,
     eventsError,
@@ -43,6 +43,7 @@ export const HomeView: React.FC = () => {
     workshopPollError,
     showToast
   } = useApp();
+  const navigate = useNavigate();
 
   const [registerModalOpen, setRegisterModalOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
@@ -97,7 +98,7 @@ export const HomeView: React.FC = () => {
             {/* Direct CTA buttons */}
             <div className="flex items-center gap-2.5 shrink-0 self-start md:self-auto">
               <button
-                onClick={() => setActiveTab('events')}
+                onClick={() => navigate('/events')}
                 className="px-4 py-2.5 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs hover:shadow-md transition flex items-center gap-2 cursor-pointer"
               >
                 <Calendar className="w-4 h-4" />
@@ -105,7 +106,7 @@ export const HomeView: React.FC = () => {
               </button>
 
               <button
-                onClick={() => setActiveTab('forum')}
+                onClick={() => navigate('/forum')}
                 className="px-4 py-2.5 rounded-xl font-semibold text-xs bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition flex items-center gap-2 cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4 text-blue-600" />
@@ -119,7 +120,7 @@ export const HomeView: React.FC = () => {
             
             {/* Card 1 */}
             <div
-              onClick={() => setActiveTab('events')}
+              onClick={() => navigate('/events')}
               className="p-4 rounded-xl bg-slate-50/80 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 transition-all cursor-pointer group"
             >
               <div className="flex items-center justify-between text-slate-500 mb-2">
@@ -136,7 +137,7 @@ export const HomeView: React.FC = () => {
 
             {/* Card 2 */}
             <div
-              onClick={() => setActiveTab('trainings')}
+              onClick={() => navigate('/trainings')}
               className="p-4 rounded-xl bg-slate-50/80 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 transition-all cursor-pointer group"
             >
               <div className="flex items-center justify-between text-slate-500 mb-2">
@@ -153,7 +154,7 @@ export const HomeView: React.FC = () => {
 
             {/* Card 3 */}
             <div
-              onClick={() => setActiveTab('forum')}
+              onClick={() => navigate('/forum')}
               className="p-4 rounded-xl bg-slate-50/80 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 transition-all cursor-pointer group"
             >
               <div className="flex items-center justify-between text-slate-500 mb-2">
@@ -170,7 +171,7 @@ export const HomeView: React.FC = () => {
 
             {/* Card 4 */}
             <div
-              onClick={() => setActiveTab('projects')}
+              onClick={() => navigate('/projects')}
               className="p-4 rounded-xl bg-slate-50/80 border border-slate-200 hover:border-blue-400 hover:bg-blue-50/30 transition-all cursor-pointer group"
             >
               <div className="flex items-center justify-between text-slate-500 mb-2">
@@ -215,7 +216,7 @@ export const HomeView: React.FC = () => {
               </div>
 
               <button
-                onClick={() => setActiveTab('events')}
+                onClick={() => navigate('/events')}
                 className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group cursor-pointer"
               >
                 <span>Agenda complet</span>
@@ -302,7 +303,7 @@ export const HomeView: React.FC = () => {
                         <span>Vous êtes inscrit à cet événement.</span>
                       </div>
                       <button
-                        onClick={() => setActiveTab('events')}
+                        onClick={() => navigate('/events')}
                         className="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition cursor-pointer"
                       >
                         Voir les événements
@@ -346,7 +347,7 @@ export const HomeView: React.FC = () => {
               </div>
 
               <button
-                onClick={() => setActiveTab('trainings')}
+                onClick={() => navigate('/trainings')}
                 className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group cursor-pointer"
               >
                 <span>Toutes les fiches ({trainingResources.length})</span>
@@ -385,7 +386,7 @@ export const HomeView: React.FC = () => {
                   </div>
 
                   <button
-                    onClick={() => setActiveTab('trainings')}
+                    onClick={() => navigate('/trainings')}
                     className="w-full py-1.5 px-3 rounded-lg bg-slate-50 hover:bg-blue-600 hover:text-white text-slate-700 border border-slate-200 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <BookOpen className="w-3.5 h-3.5" />
@@ -478,7 +479,7 @@ export const HomeView: React.FC = () => {
               Organisez un atelier à votre nom, proposez un sujet technique ou sponsorisez les rafraîchissements des participants.
             </p>
             <button
-              onClick={() => setActiveTab('contact')}
+              onClick={() => navigate('/contact')}
               className="w-full py-2 rounded-xl bg-white hover:bg-blue-600 hover:text-white text-blue-700 border border-blue-200 font-bold text-xs transition flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
             >
               <span>Proposer un Événement</span>
@@ -508,7 +509,7 @@ export const HomeView: React.FC = () => {
             </div>
 
             <button
-              onClick={() => setActiveTab('forum')}
+              onClick={() => navigate('/forum')}
               className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group cursor-pointer"
             >
               <span>Accéder au forum</span>
@@ -525,7 +526,7 @@ export const HomeView: React.FC = () => {
             {forumQuestions.slice(0, 3).map(q => (
               <div
                 key={q.id}
-                onClick={() => setActiveTab('forum')}
+                onClick={() => navigate('/forum')}
                 className="p-3.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/20 transition flex flex-col justify-between space-y-2 cursor-pointer group"
               >
                 <div className="flex items-center justify-between">
@@ -569,7 +570,7 @@ export const HomeView: React.FC = () => {
             </div>
 
             <button
-              onClick={() => setActiveTab('projects')}
+              onClick={() => navigate('/projects')}
               className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group cursor-pointer"
             >
               <span>Tous les projets</span>
@@ -619,7 +620,7 @@ export const HomeView: React.FC = () => {
                     {proj.contributorsCount} contributeurs
                   </span>
                   <button
-                    onClick={() => setActiveTab('projects')}
+                    onClick={() => navigate('/projects')}
                     className="font-bold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer text-xs"
                   >
                     <span>Contribuer au code</span>
