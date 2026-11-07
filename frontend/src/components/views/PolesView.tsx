@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   Users,
@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 export const PolesView: React.FC = () => {
-  const { setActiveTab } = useApp();
+  const navigate = useNavigate();
   const [selectedPoleId, setSelectedPoleId] = useState<number>(1);
 
   const polesData = [
@@ -141,9 +141,7 @@ export const PolesView: React.FC = () => {
 
           <button
             onClick={() => {
-              if (currentPole.id === 1) setActiveTab('trainings');
-              else if (currentPole.id === 2) setActiveTab('events');
-              else if (currentPole.id === 3) setActiveTab('events');
+              navigate(currentPole.id === 1 ? '/trainings' : '/events');
             }}
             className="w-full md:w-auto px-6 py-3 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition flex items-center justify-center gap-2"
           >

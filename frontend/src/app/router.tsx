@@ -16,7 +16,6 @@ import { NewsView } from '../components/views/NewsView';
 import { NotFoundView } from '../components/views/NotFoundView';
 import { PartnersView } from '../components/views/PartnersView';
 import { PollView } from '../components/views/PollView';
-import { PolesView } from '../components/views/PolesView';
 import { ProjectsView } from '../components/views/ProjectsView';
 import { RegisterView } from '../components/views/RegisterView';
 import { TalentsView } from '../components/views/TalentsView';
@@ -50,6 +49,11 @@ const MessagesView = lazy(() =>
 const JoinView = lazy(() =>
   import('../components/views/JoinView').then(({ JoinView }) => ({
     default: JoinView,
+  }))
+);
+const PolesView = lazy(() =>
+  import('../components/views/PolesView').then(({ PolesView }) => ({
+    default: PolesView,
   }))
 );
 
