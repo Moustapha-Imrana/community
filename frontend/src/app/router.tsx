@@ -4,7 +4,6 @@ import { AppShell } from './AppShell';
 import { ProtectedRoute } from './ProtectedRoute';
 import { AppProvider } from '../context/AppContext';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
-import { DataSimulatorView } from '../components/views/DataSimulatorView';
 import { EventsView } from '../components/views/EventsView';
 import { ForumView } from '../components/views/ForumView';
 import { LandingView } from '../components/views/LandingView';
@@ -62,6 +61,11 @@ const HomeView = lazy(() =>
 const ContactView = lazy(() =>
   import('../components/views/ContactView').then(({ ContactView }) => ({
     default: ContactView,
+  }))
+);
+const DataSimulatorView = lazy(() =>
+  import('../components/views/DataSimulatorView').then(({ DataSimulatorView }) => ({
+    default: DataSimulatorView,
   }))
 );
 
