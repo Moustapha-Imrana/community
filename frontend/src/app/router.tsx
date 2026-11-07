@@ -9,7 +9,6 @@ import { DataSimulatorView } from '../components/views/DataSimulatorView';
 import { EventsView } from '../components/views/EventsView';
 import { ForumView } from '../components/views/ForumView';
 import { HomeView } from '../components/views/HomeView';
-import { JoinView } from '../components/views/JoinView';
 import { LandingView } from '../components/views/LandingView';
 import { LoginView } from '../components/views/LoginView';
 import { MemberSpaceView } from '../components/views/MemberSpaceView';
@@ -46,6 +45,11 @@ const GalleryView = lazy(() =>
 const MessagesView = lazy(() =>
   import('../components/views/MessagesView').then(({ MessagesView }) => ({
     default: MessagesView,
+  }))
+);
+const JoinView = lazy(() =>
+  import('../components/views/JoinView').then(({ JoinView }) => ({
+    default: JoinView,
   }))
 );
 

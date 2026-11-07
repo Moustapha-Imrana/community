@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useApp } from '../../context/AppContext';
+import { useNavigate } from 'react-router-dom';
 import {
   Sparkles,
   CheckCircle,
@@ -11,7 +11,7 @@ import {
 import { membershipService } from '../../services/membershipService';
 
 export const JoinView: React.FC = () => {
-  const { setActiveTab } = useApp();
+  const navigate = useNavigate();
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -104,7 +104,7 @@ export const JoinView: React.FC = () => {
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
             <button
-              onClick={() => setActiveTab('register')}
+              onClick={() => navigate('/register')}
               className="px-6 py-3 rounded-xl font-bold text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition"
             >
               Créer un compte
@@ -390,7 +390,7 @@ export const JoinView: React.FC = () => {
               </p>
               <button
                 type="button"
-                onClick={() => setActiveTab('partners')}
+                onClick={() => navigate('/partners')}
                 className="w-full py-2 rounded-xl text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition"
               >
                 Découvrir comment soutenir
