@@ -3,14 +3,12 @@ import React, {
   useContext,
   useState,
   useEffect,
-  useCallback,
   ReactNode,
   Dispatch,
   SetStateAction,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiResponse, SESSION_EXPIRED_EVENT } from '../lib/apiClient';
-import { pathForTab, tabForPath } from '../app/routes';
 import { authService, User } from '../services/authService';
 import { forumService } from '../services/forumService';
 import { pollService } from '../services/pollService';
@@ -27,8 +25,6 @@ import {
   UserProfile,
   WorkshopPollOption,
 } from '../types';
-
-type Tab = string;
 
 interface Toast {
   message: string;
@@ -51,10 +47,6 @@ interface AppContextType {
   ) => void;
   logout: (revokeToken?: boolean) => Promise<void>;
   refreshProfile: () => Promise<void>;
-
-  // Navigation
-  activeTab: Tab;
-  setActiveTab: (tab: Tab) => void;
 
   events: CommunityEvent[];
   eventsLoading: boolean;
@@ -141,11 +133,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [hasSession, setHasSession] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const activeTab = tabForPath(location.pathname);
-  const setActiveTab = useCallback(
-    (tab: Tab) => navigate(pathForTab(tab)),
-    [navigate]
-  );
   const [toast, setToast] = useState<Toast | null>(null);
   const [events, setEvents] = useState<CommunityEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
@@ -189,12 +176,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     const onExpired = () => {
       clearSession();
-      setActiveTab('login');
+      navigate('/login', { replace: true });
       showToast('Session expirée, veuillez vous reconnecter.', 'info');
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
-  }, []);
+  }, [navigate]);
 
   // Charger l'état d'authentification au démarrage
   useEffect(() => {
@@ -283,7 +270,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const logout = async (revokeToken = true) => {
     const logoutRequest = revokeToken && accessToken ? authService.logout() : null;
     clearSession();
-    setActiveTab('landing');
+    navigate('/', { replace: true });
     showToast('Déconnexion réussie', 'success');
 
     if (logoutRequest) {
@@ -767,8 +754,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         loginWithTokens,
         logout,
         refreshProfile,
-        activeTab,
-        setActiveTab,
         events,
         eventsLoading,
         eventsError,
