@@ -1,6 +1,6 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Camera, Images, LayoutGrid, Users, Wrench } from 'lucide-react';
-import { useApp } from '../../context/AppContext';
 
 const plannedSections = [
   {
@@ -21,14 +21,14 @@ const plannedSections = [
 ];
 
 export const GalleryView: React.FC = () => {
-  const { setActiveTab } = useApp();
+  const navigate = useNavigate();
 
   return (
     <main className="w-full flex-1 bg-white px-4 py-8 text-slate-900 animate-fade-in sm:px-5 lg:px-6 xl:px-8">
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
         <button
           type="button"
-          onClick={() => setActiveTab('home')}
+          onClick={() => navigate('/home')}
           className="inline-flex w-fit items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-blue-700"
         >
           <ArrowLeft className="h-4 w-4" />

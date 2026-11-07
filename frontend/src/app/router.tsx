@@ -8,7 +8,6 @@ import { ContactView } from '../components/views/ContactView';
 import { DataSimulatorView } from '../components/views/DataSimulatorView';
 import { EventsView } from '../components/views/EventsView';
 import { ForumView } from '../components/views/ForumView';
-import { GalleryView } from '../components/views/GalleryView';
 import { HomeView } from '../components/views/HomeView';
 import { JoinView } from '../components/views/JoinView';
 import { LandingView } from '../components/views/LandingView';
@@ -38,6 +37,11 @@ const GithubCallbackView = lazy(() =>
 const ChallengeView = lazy(() =>
   import('../components/views/ChallengeView').then(({ ChallengeView }) => ({
     default: ChallengeView,
+  }))
+);
+const GalleryView = lazy(() =>
+  import('../components/views/GalleryView').then(({ GalleryView }) => ({
+    default: GalleryView,
   }))
 );
 
