@@ -6,7 +6,6 @@ import { AppProvider } from '../context/AppContext';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { LandingView } from '../components/views/LandingView';
 import { LoginView } from '../components/views/LoginView';
-import { NotFoundView } from '../components/views/NotFoundView';
 import { RegisterView } from '../components/views/RegisterView';
 
 const AboutView = lazy(() =>
@@ -102,6 +101,11 @@ const TalentsView = lazy(() =>
 const TrainingsView = lazy(() =>
   import('../components/views/TrainingsView').then(({ TrainingsView }) => ({
     default: TrainingsView,
+  }))
+);
+const NotFoundView = lazy(() =>
+  import('../components/views/NotFoundView').then(({ NotFoundView }) => ({
+    default: NotFoundView,
   }))
 );
 
