@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../context/AppContext';
-import { Partner } from '../../types';
-import { PartnerProposalPayload, partnerService } from '../../services/partnerService';
+import { partnerService } from '../../services/partnerService';
+import type { Partner, PartnerProposalPayload } from '../../types';
 import { queryKeys } from '../../lib/queryKeys';
 import { requireApiData } from '../../lib/apiClient';
 import {

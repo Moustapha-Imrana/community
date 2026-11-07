@@ -1,59 +1,12 @@
-import { apiClient, ApiResponse, RequestOptions } from '../lib/apiClient';
-
-export interface CommunityProject {
-  id: string; // UUID
-  created_by?: string; // ID de l'utilisateur créateur
-  created_by_username?: string;
-  title: string;
-  slug: string;
-  tagline: string;
-  description: string;
-  category: string; // ex: OpenSource, AgriTech, Santé
-  status: string; // ex: En cours, Prototype, Idée
-  githubUrl?: string;
-  demoUrl?: string;
-  techStack: string[];
-  leads: string[];
-  seekingSkills: string[];
-  contributorsCount: number;
-  needsContributors: boolean;
-  created_at?: string;
-  updated_at?: string;
-}
-
-export interface ProjectPayload {
-  title: string;
-  slug: string;
-  tagline: string;
-  description: string;
-  category: string;
-  status: string;
-  githubUrl?: string;
-  demoUrl?: string;
-  techStack?: string[];
-  leads?: string[];
-  seekingSkills?: string[];
-  contributorsCount?: number;
-  needsContributors?: boolean;
-}
-
-export interface ProjectFilters {
-  category?: string;
-  status?: string;
-  search?: string;
-  needsContributors?: boolean;
-}
-
-export interface ProjectContribution {
-  id: string;
-  project: string;
-  project_title?: string;
-  user?: string;
-  username?: string;
-  status: 'pending' | 'accepted' | 'rejected';
-  message?: string;
-  created_at?: string;
-}
+import { apiClient } from '../lib/apiClient';
+import type {
+  ApiCommunityProject,
+  ApiResponse,
+  ProjectContribution,
+  ProjectFilters,
+  ProjectPayload,
+  RequestOptions,
+} from '../types';
 
 export const projectService = {
   /**
@@ -62,7 +15,7 @@ export const projectService = {
   async getProjects(
     filters?: ProjectFilters,
     options?: RequestOptions
-  ): Promise<ApiResponse<CommunityProject[]>> {
+  ): Promise<ApiResponse<ApiCommunityProject[]>> {
     const params = new URLSearchParams();
     if (filters?.category) params.set('category', filters.category);
     if (filters?.status) params.set('status', filters.status);
@@ -72,7 +25,7 @@ export const projectService = {
     }
 
     const query = params.toString();
-    return apiClient.getList<CommunityProject>(
+    return apiClient.getList<ApiCommunityProject>(
       `/projects/${query ? `?${query}` : ''}`,
       options
     );
@@ -81,22 +34,22 @@ export const projectService = {
   /**
    * Récupère le détail d'un projet spécifique par son identifiant (UUID)
    */
-  async getProjectDetail(id: string): Promise<ApiResponse<CommunityProject>> {
-    return apiClient.get<CommunityProject>(`/projects/${id}/`);
+  async getProjectDetail(id: string): Promise<ApiResponse<ApiCommunityProject>> {
+    return apiClient.get<ApiCommunityProject>(`/projects/${id}/`);
   },
 
   /**
    * Crée un nouveau projet communautaire (nécessite d'être authentifié)
    */
-  async createProject(payload: ProjectPayload): Promise<ApiResponse<CommunityProject>> {
-    return apiClient.post<CommunityProject>('/projects/create/', payload);
+  async createProject(payload: ProjectPayload): Promise<ApiResponse<ApiCommunityProject>> {
+    return apiClient.post<ApiCommunityProject>('/projects/create/', payload);
   },
 
   /**
    * Met à jour un projet existant (partiellement ou totalement)
    */
-  async updateProject(id: string, payload: Partial<ProjectPayload>): Promise<ApiResponse<CommunityProject>> {
-    return apiClient.patch<CommunityProject>(`/projects/${id}/`, payload);
+  async updateProject(id: string, payload: Partial<ProjectPayload>): Promise<ApiResponse<ApiCommunityProject>> {
+    return apiClient.patch<ApiCommunityProject>(`/projects/${id}/`, payload);
   },
 
   /**

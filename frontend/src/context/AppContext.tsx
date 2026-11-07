@@ -10,16 +10,20 @@ import { authService } from '../services/authService';
 import { forumService } from '../services/forumService';
 import { pollService } from '../services/pollService';
 import { trainingService } from '../services/trainingService';
-import { eventService, CommunityEvent as ApiCommunityEvent, MyEventRegistration } from '../services/eventService';
-import { projectService, CommunityProject as ApiCommunityProject } from '../services/projectService';
-import { CommunityNotification, notificationService } from '../services/notificationService';
-import type { WorkshopPollState } from '../services/pollService';
-import {
+import { eventService } from '../services/eventService';
+import { projectService } from '../services/projectService';
+import { notificationService } from '../services/notificationService';
+import type {
+  ApiCommunityEvent,
+  ApiCommunityNotification,
+  ApiCommunityProject,
   CommunityEvent,
   ForumQuestion,
+  MyEventRegistration,
   TrainingResource,
   TrainingPathStep,
   WorkshopPollOption,
+  WorkshopPollState,
 } from '../types';
 import { queryKeys } from '../lib/queryKeys';
 import { requireApiData } from '../lib/apiClient';
@@ -53,7 +57,7 @@ interface AppDataContextType {
   registrations: MyEventRegistration[];
   registrationsLoading: boolean;
   registrationsError: string | null;
-  notifications: CommunityNotification[];
+  notifications: ApiCommunityNotification[];
   notificationsLoading: boolean;
   notificationsError: string | null;
   refreshNotifications: () => Promise<void>;
@@ -285,7 +289,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (response.code !== 200 || !response.data) {
       throw new Error(response.message || 'Impossible de marquer la notification comme lue.');
     }
-    queryClient.setQueryData<CommunityNotification[]>(
+    queryClient.setQueryData<ApiCommunityNotification[]>(
       queryKeys.notifications.list(user?.id),
       (current = []) => current.map((notification) =>
         notification.id === notificationId ? response.data! : notification
@@ -302,7 +306,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       throw new Error(response.message || 'Impossible de marquer les notifications comme lues.');
     }
     const readAt = new Date().toISOString();
-    queryClient.setQueryData<CommunityNotification[]>(
+    queryClient.setQueryData<ApiCommunityNotification[]>(
       queryKeys.notifications.list(user?.id),
       (current = []) => current.map((notification) => ({
         ...notification,

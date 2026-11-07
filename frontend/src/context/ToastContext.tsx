@@ -7,11 +7,7 @@ import React, {
   useState,
   type ReactNode,
 } from 'react';
-
-export interface ToastMessage {
-  message: string;
-  type: 'success' | 'error' | 'info';
-}
+import type { ToastMessage } from '../types';
 
 interface ToastContextValue {
   toast: ToastMessage | null;

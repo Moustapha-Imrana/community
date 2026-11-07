@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useApp } from '../../context/AppContext';
-import { authService, TalentDirectoryUser } from '../../services/authService';
+import { authService } from '../../services/authService';
 import { queryKeys } from '../../lib/queryKeys';
 import { requireApiData } from '../../lib/apiClient';
+import type { TalentDirectoryUser } from '../../types';
 import {
   Users,
   Search,

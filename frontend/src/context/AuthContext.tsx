@@ -8,9 +8,9 @@ import React, {
   type ReactNode,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ApiResponse, apiClient, SESSION_EXPIRED_EVENT } from '../lib/apiClient';
-import { authService, User } from '../services/authService';
-import type { UserProfile } from '../types';
+import { apiClient, SESSION_EXPIRED_EVENT } from '../lib/apiClient';
+import { authService } from '../services/authService';
+import type { ApiResponse, User, UserProfile } from '../types';
 import { useToast } from './ToastContext';
 
 interface AuthContextValue {

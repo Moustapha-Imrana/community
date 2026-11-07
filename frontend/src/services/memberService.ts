@@ -1,32 +1,11 @@
-import { apiClient, ApiResponse } from '../lib/apiClient';
-import { User } from './authService';
-
-export interface UpdateProfilePayload {
-  first_name?: string;
-  last_name?: string;
-  email?: string;
-  title?: string;
-  city?: string;
-  phone?: string;
-  bio?: string;
-  github_url?: string;
-  linkedin_url?: string;
-  website?: string;
-  skills?: string;
-  is_mentor?: boolean;
-  talent_directory_consent?: boolean;
-}
-
-export interface ChangePasswordPayload {
-  old_password: string;
-  new_password: string;
-}
-
-export interface ChangePasswordResponse {
-  message: string;
-  access: string;
-  refresh: string;
-}
+import { apiClient } from '../lib/apiClient';
+import type {
+  ApiResponse,
+  ChangePasswordPayload,
+  ChangePasswordResponse,
+  UpdateProfilePayload,
+  User,
+} from '../types';
 
 export const memberService = {
   /**

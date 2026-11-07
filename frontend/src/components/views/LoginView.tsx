@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../../context/AppContext';
 import { authService } from '../../services/authService';
-import { ApiResponse } from '../../lib/apiClient';
+import type { ApiResponse } from '../../types';
 import { GoogleAuthButton } from '../common/GoogleAuthButton';
 import {
   Mail,

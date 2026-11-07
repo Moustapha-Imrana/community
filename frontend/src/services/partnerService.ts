@@ -1,24 +1,11 @@
-import { ApiResponse, apiClient, RequestOptions } from '../lib/apiClient';
-import { Partner } from '../types';
-
-export interface PartnerProposalPayload {
-  organization: string;
-  partner_type: Partner['type'];
-  city: string;
-  public_description: string;
-  website: string;
-  contact_name: string;
-  contact_email: string;
-  support_type: string;
-  details: string;
-  logo: File | null;
-}
-
-export interface PartnerProposal {
-  id: string;
-  organization: string;
-  created_at: string;
-}
+import { apiClient } from '../lib/apiClient';
+import type {
+  ApiResponse,
+  Partner,
+  PartnerProposal,
+  PartnerProposalPayload,
+  RequestOptions,
+} from '../types';
 
 export const partnerService = {
   async getPartners(options?: RequestOptions): Promise<ApiResponse<Partner[]>> {

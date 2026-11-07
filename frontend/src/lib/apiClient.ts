@@ -1,3 +1,5 @@
+import type { ApiPage, ApiResponse, RequestOptions } from '../types';
+
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 const REQUEST_TIMEOUT_MS = 15000;
 
@@ -29,23 +31,6 @@ const PUBLIC_ENDPOINTS = [
 ];
 const isPublicEndpoint = (endpoint: string) =>
   PUBLIC_ENDPOINTS.some((route) => endpoint.startsWith(route));
-
-export interface ApiResponse<T = any> {
-  code: number;
-  message: string;
-  data: T | null;
-}
-
-export interface ApiPage<T> {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: T[];
-}
-
-export interface RequestOptions {
-  signal?: AbortSignal;
-}
 
 /**
  * Levée quand la requête n'a jamais atteint le serveur

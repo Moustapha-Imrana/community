@@ -1,33 +1,15 @@
-import { ApiPage, ApiResponse, apiClient, RequestOptions } from '../lib/apiClient';
-import { ForumAnswer, ForumQuestion } from '../types';
+import { apiClient } from '../lib/apiClient';
+import type {
+  ApiForumAnswer,
+  ApiForumQuestion,
+  ApiPage,
+  ApiResponse,
+  ForumAnswer,
+  ForumQuestion,
+  RequestOptions,
+} from '../types';
 
-interface ForumQuestionResponse {
-  id: string;
-  title: string;
-  content: string;
-  tags: string[];
-  created_at: string;
-  author_name: string;
-  author_city: string;
-  author_role: string;
-  answers_count: number;
-  upvotes: number;
-  has_voted: boolean;
-}
-
-interface ForumAnswerResponse {
-  id: string;
-  question: string;
-  parent: string | null;
-  author_id: string;
-  author_name: string;
-  content: string;
-  created_at: string;
-  upvotes: number;
-  is_accepted: boolean;
-}
-
-const mapQuestion = (question: ForumQuestionResponse): ForumQuestion => ({
+const mapQuestion = (question: ApiForumQuestion): ForumQuestion => ({
   id: question.id,
   title: question.title,
   content: question.content,
@@ -42,7 +24,7 @@ const mapQuestion = (question: ForumQuestionResponse): ForumQuestion => ({
   hasVoted: question.has_voted,
 });
 
-const mapAnswer = (answer: ForumAnswerResponse): ForumAnswer => ({
+const mapAnswer = (answer: ApiForumAnswer): ForumAnswer => ({
   id: answer.id,
   questionId: answer.question,
   parentId: answer.parent,
@@ -59,7 +41,7 @@ export const forumService = {
     page: number,
     options?: RequestOptions
   ): Promise<ApiResponse<ApiPage<ForumQuestion>>> {
-    const response = await apiClient.getPage<ForumQuestionResponse>(
+    const response = await apiClient.getPage<ApiForumQuestion>(
       `/forum/questions/?page=${page}`,
       options
     );
@@ -76,7 +58,7 @@ export const forumService = {
     content: string;
     tags: string[];
   }): Promise<ApiResponse<ForumQuestion>> {
-    const response = await apiClient.post<ForumQuestionResponse>('/forum/questions/', payload);
+    const response = await apiClient.post<ApiForumQuestion>('/forum/questions/', payload);
     return {
       ...response,
       data: response.data ? mapQuestion(response.data) : null,
@@ -84,7 +66,7 @@ export const forumService = {
   },
 
   async toggleQuestionVote(questionId: string): Promise<ApiResponse<ForumQuestion>> {
-    const response = await apiClient.post<ForumQuestionResponse>(
+    const response = await apiClient.post<ApiForumQuestion>(
       `/forum/questions/${questionId}/vote/`
     );
     return {
@@ -97,7 +79,7 @@ export const forumService = {
     questionId: string,
     options?: RequestOptions
   ): Promise<ApiResponse<ForumAnswer[]>> {
-    const response = await apiClient.getList<ForumAnswerResponse>(
+    const response = await apiClient.getList<ApiForumAnswer>(
       `/forum/questions/${questionId}/answers/`,
       options
     );
@@ -112,7 +94,7 @@ export const forumService = {
     content: string,
     parentId: string | null = null
   ): Promise<ApiResponse<ForumAnswer>> {
-    const response = await apiClient.post<ForumAnswerResponse>(
+    const response = await apiClient.post<ApiForumAnswer>(
       `/forum/questions/${questionId}/answers/`,
       { content, parent: parentId }
     );

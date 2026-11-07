@@ -216,3 +216,319 @@ export interface CertificateData {
   date: string;
   ticketCode: string;
 }
+
+export interface ApiResponse<T = any> {
+  code: number;
+  message: string;
+  data: T | null;
+}
+
+export interface ApiPage<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
+
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  title: string;
+  city: string;
+  phone: string;
+  agree_terms: boolean;
+  bio: string;
+  github_url: string;
+  linkedin_url: string;
+  website: string;
+  skills: string;
+  avatar: string | null;
+  is_mentor: boolean;
+  talent_directory_consent: boolean;
+}
+
+export interface TalentDirectoryUser {
+  id: string;
+  first_name: string;
+  last_name: string;
+  title: string;
+  city: string;
+  bio: string;
+  github_url: string;
+  linkedin_url: string;
+  website: string;
+  skills: string;
+  avatar: string | null;
+  is_mentor: boolean;
+}
+
+export interface TalentContactPayload {
+  subject: string;
+  message: string;
+}
+
+export interface AuthResponse {
+  access: string;
+  refresh: string;
+  user: User;
+  created?: boolean;
+}
+
+export interface RegisterPayload {
+  first_name: string;
+  last_name: string;
+  email: string;
+  password: string;
+  title: string;
+  city: string;
+  phone?: string;
+  agree_terms: boolean;
+}
+
+export interface LoginPayload {
+  email?: string;
+  username?: string;
+  password: string;
+}
+
+export interface ApiCommunityEvent {
+  id_event: string;
+  title: string;
+  pole_id: number;
+  pole_name: string;
+  category: string;
+  summary: string;
+  description: string;
+  prerequisites?: string | null;
+  materials_provided?: string | null;
+  location: string;
+  city: string;
+  date: string;
+  time: string;
+  duration: string;
+  max_attendees: number;
+  current_attendees: number;
+  waiting_list_count: number;
+  is_online: boolean;
+  meeting_link?: string | null;
+  is_featured: boolean;
+}
+
+export interface EventRegistrationPayload {
+  name: string;
+  email: string;
+  phone?: string;
+}
+
+export interface MyEventRegistration {
+  id: string;
+  event: string;
+  event_detail?: ApiCommunityEvent;
+  name: string;
+  email: string;
+  phone: string;
+  created_at: string;
+}
+
+export interface ApiCommunityProject {
+  id: string;
+  created_by?: string;
+  created_by_username?: string;
+  title: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  category: string;
+  status: string;
+  githubUrl?: string;
+  demoUrl?: string;
+  techStack: string[];
+  leads: string[];
+  seekingSkills: string[];
+  contributorsCount: number;
+  needsContributors: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ProjectPayload {
+  title: string;
+  slug: string;
+  tagline: string;
+  description: string;
+  category: string;
+  status: string;
+  githubUrl?: string;
+  demoUrl?: string;
+  techStack?: string[];
+  leads?: string[];
+  seekingSkills?: string[];
+  contributorsCount?: number;
+  needsContributors?: boolean;
+}
+
+export interface ProjectFilters {
+  category?: string;
+  status?: string;
+  search?: string;
+  needsContributors?: boolean;
+}
+
+export interface ProjectContribution {
+  id: string;
+  project: string;
+  project_title?: string;
+  user?: string;
+  username?: string;
+  status: 'pending' | 'accepted' | 'rejected';
+  message?: string;
+  created_at?: string;
+}
+
+export interface ApiCommunityNotification {
+  id: string;
+  title: string;
+  message: string;
+  target_tab: 'events' | 'forum' | 'projects';
+  created_at: string;
+  is_read: boolean;
+}
+
+export interface UpdateProfilePayload {
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  title?: string;
+  city?: string;
+  phone?: string;
+  bio?: string;
+  github_url?: string;
+  linkedin_url?: string;
+  website?: string;
+  skills?: string;
+  is_mentor?: boolean;
+  talent_directory_consent?: boolean;
+}
+
+export interface ChangePasswordPayload {
+  old_password: string;
+  new_password: string;
+}
+
+export interface ChangePasswordResponse {
+  message: string;
+  access: string;
+  refresh: string;
+}
+
+export interface MembershipRequestPayload {
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  city: string;
+  status_category: string;
+  title: string;
+  skills: string;
+  availability: string;
+  motivation: string;
+  talent_directory_consent: boolean;
+  accepts_charter: boolean;
+}
+
+export interface PartnerProposalPayload {
+  organization: string;
+  partner_type: Partner['type'];
+  city: string;
+  public_description: string;
+  website: string;
+  contact_name: string;
+  contact_email: string;
+  support_type: string;
+  details: string;
+  logo: File | null;
+}
+
+export interface PartnerProposal {
+  id: string;
+  organization: string;
+  created_at: string;
+}
+
+export interface WorkshopPollState {
+  options: WorkshopPollOption[];
+  hasVoted: boolean;
+  votedOptionId: string | null;
+}
+
+export interface ApiWorkshopPollOption {
+  id: string;
+  title: string;
+  description: string;
+  suggested_instructor: string;
+  votes: number;
+}
+
+export interface ApiWorkshopPollResponse {
+  options: ApiWorkshopPollOption[];
+  has_voted: boolean;
+  voted_option_id: string | null;
+}
+
+export interface ApiForumQuestion {
+  id: string;
+  title: string;
+  content: string;
+  tags: string[];
+  created_at: string;
+  author_name: string;
+  author_city: string;
+  author_role: string;
+  answers_count: number;
+  upvotes: number;
+  has_voted: boolean;
+}
+
+export interface ApiForumAnswer {
+  id: string;
+  question: string;
+  parent: string | null;
+  author_id: string;
+  author_name: string;
+  content: string;
+  created_at: string;
+  upvotes: number;
+  is_accepted: boolean;
+}
+
+export interface ApiTrainingResource {
+  id: string;
+  title: string;
+  category: TrainingResource['category'];
+  level: TrainingResource['level'];
+  summary: string;
+  contentMarkdown?: string;
+  durationMinutes: number;
+  instructor: string;
+  downloadSizeKb: number;
+  tags: string[];
+}
+
+export interface ApiTrainingPathStep {
+  step: number;
+  title: string;
+  desc: string;
+  tags: string[];
+}
+
+export interface ToastMessage {
+  message: string;
+  type: 'success' | 'error' | 'info';
+}

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../context/AppContext';
-import { CommunityProject, projectService, ProjectPayload, ProjectContribution } from '../../services/projectService';
+import { projectService } from '../../services/projectService';
 import { ApiResponseError, requireApiData } from '../../lib/apiClient';
 import { queryKeys } from '../../lib/queryKeys';
+import type { ApiCommunityProject, ProjectContribution, ProjectPayload } from '../../types';
 import {
   FolderGit2,
   Github,
@@ -28,17 +29,17 @@ export const ProjectsView: React.FC = () => {
   const queryClient = useQueryClient();
   
   // Modals states
-  const [contributeProject, setContributeProject] = useState<CommunityProject | null>(null);
+  const [contributeProject, setContributeProject] = useState<ApiCommunityProject | null>(null);
   const [joinMessage, setJoinMessage] = useState<string>('');
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [editingProject, setEditingProject] = useState<CommunityProject | null>(null);
+  const [editingProject, setEditingProject] = useState<ApiCommunityProject | null>(null);
   
   // Modal de confirmation de suppression
-  const [projectToDelete, setProjectToDelete] = useState<CommunityProject | null>(null);
+  const [projectToDelete, setProjectToDelete] = useState<ApiCommunityProject | null>(null);
 
   // Gestion des demandes de contribution (pour le créateur)
-  const [managingProject, setManagingProject] = useState<CommunityProject | null>(null);
+  const [managingProject, setManagingProject] = useState<ApiCommunityProject | null>(null);
   const myContributionsQuery = useQuery({
     queryKey: queryKeys.projects.mine(user?.id),
     enabled: Boolean(user),
@@ -142,7 +143,7 @@ export const ProjectsView: React.FC = () => {
   });
 
   // Action de candidature au projet avec gestion du cas "déjà inscrit" (400)
-  const handleJoinContribution = async (project: CommunityProject) => {
+  const handleJoinContribution = async (project: ApiCommunityProject) => {
     if (!user) {
       showToast("Veuillez vous connecter pour rejoindre un projet.");
       return;
@@ -164,7 +165,7 @@ export const ProjectsView: React.FC = () => {
     }
   };
 
-  const handleOpenManager = (project: CommunityProject) => {
+  const handleOpenManager = (project: ApiCommunityProject) => {
     setManagingProject(project);
   };
 
@@ -200,7 +201,7 @@ export const ProjectsView: React.FC = () => {
   };
 
   // Ouverture du modal de création / édition
-  const handleOpenModal = (project?: CommunityProject) => {
+  const handleOpenModal = (project?: ApiCommunityProject) => {
     if (project) {
       setEditingProject(project);
       setFormData({

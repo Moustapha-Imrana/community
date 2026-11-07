@@ -1,4 +1,15 @@
-import { apiClient, ApiPage, ApiResponse, RequestOptions } from '../lib/apiClient';
+import { apiClient } from '../lib/apiClient';
+import type {
+  ApiPage,
+  ApiResponse,
+  AuthResponse,
+  LoginPayload,
+  RegisterPayload,
+  RequestOptions,
+  TalentContactPayload,
+  TalentDirectoryUser,
+  User,
+} from '../types';
 
 /**
  * Choix de la charte fait sur l'écran de connexion (case à cocher), mémorisé en sessionStorage.
@@ -6,70 +17,6 @@ import { apiClient, ApiPage, ApiResponse, RequestOptions } from '../lib/apiClien
  * et ne demande aucune modification des composants qui appellent ces fonctions.
  */
 const rememberedTerms = (): boolean => sessionStorage.getItem('agree_terms') === '1';
-
-export interface User {
-  id: string;
-  username: string;
-  email: string;
-  first_name: string;
-  last_name: string;
-  title: string;
-  city: string;
-  phone: string;
-  agree_terms: boolean;
-  bio: string;
-  github_url: string;
-  linkedin_url: string;
-  website: string;
-  skills: string;
-  avatar: string | null;
-  is_mentor: boolean;
-  talent_directory_consent: boolean;
-}
-
-export interface TalentDirectoryUser {
-  id: string;
-  first_name: string;
-  last_name: string;
-  title: string;
-  city: string;
-  bio: string;
-  github_url: string;
-  linkedin_url: string;
-  website: string;
-  skills: string;
-  avatar: string | null;
-  is_mentor: boolean;
-}
-
-export interface TalentContactPayload {
-  subject: string;
-  message: string;
-}
-
-export interface AuthResponse {
-  access: string;
-  refresh: string;
-  user: User;
-  created?: boolean;
-}
-
-export interface RegisterPayload {
-  first_name: string;
-  last_name: string;
-  email: string;
-  password: string;
-  title: string;
-  city: string;
-  phone?: string;
-  agree_terms: boolean;
-}
-
-export interface LoginPayload {
-  email?: string;
-  username?: string;
-  password: string;
-}
 
 export const authService = {
   /**

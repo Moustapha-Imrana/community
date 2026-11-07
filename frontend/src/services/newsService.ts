@@ -1,5 +1,5 @@
-import { ApiResponse, apiClient, RequestOptions } from '../lib/apiClient';
-import { NewsArticle } from '../types';
+import { apiClient } from '../lib/apiClient';
+import type { ApiResponse, NewsArticle, RequestOptions } from '../types';
 
 export const newsService = {
   async getArticles(options?: RequestOptions): Promise<ApiResponse<NewsArticle[]>> {

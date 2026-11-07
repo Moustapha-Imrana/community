@@ -1,27 +1,12 @@
-import { ApiResponse, apiClient, RequestOptions } from '../lib/apiClient';
-import { WorkshopPollOption } from '../types';
+import { apiClient } from '../lib/apiClient';
+import type {
+  ApiResponse,
+  ApiWorkshopPollResponse,
+  RequestOptions,
+  WorkshopPollState,
+} from '../types';
 
-interface WorkshopPollOptionResponse {
-  id: string;
-  title: string;
-  description: string;
-  suggested_instructor: string;
-  votes: number;
-}
-
-interface WorkshopPollResponse {
-  options: WorkshopPollOptionResponse[];
-  has_voted: boolean;
-  voted_option_id: string | null;
-}
-
-export interface WorkshopPollState {
-  options: WorkshopPollOption[];
-  hasVoted: boolean;
-  votedOptionId: string | null;
-}
-
-const mapPollState = (poll: WorkshopPollResponse): WorkshopPollState => ({
+const mapPollState = (poll: ApiWorkshopPollResponse): WorkshopPollState => ({
   options: poll.options.map((option) => ({
     id: option.id,
     title: option.title,
@@ -35,7 +20,7 @@ const mapPollState = (poll: WorkshopPollResponse): WorkshopPollState => ({
 
 export const pollService = {
   async getWorkshopPoll(options?: RequestOptions): Promise<ApiResponse<WorkshopPollState>> {
-    const response = await apiClient.get<WorkshopPollResponse>('/polls/workshop/', options);
+    const response = await apiClient.get<ApiWorkshopPollResponse>('/polls/workshop/', options);
     return {
       ...response,
       data: response.data ? mapPollState(response.data) : null,
@@ -43,7 +28,7 @@ export const pollService = {
   },
 
   async voteForWorkshop(optionId: string): Promise<ApiResponse<WorkshopPollState>> {
-    const response = await apiClient.post<WorkshopPollResponse>('/polls/workshop/', {
+    const response = await apiClient.post<ApiWorkshopPollResponse>('/polls/workshop/', {
       option_id: optionId,
     });
     return {

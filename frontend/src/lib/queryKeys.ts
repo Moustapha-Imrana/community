@@ -1,4 +1,4 @@
-import type { ProjectFilters } from '../services/projectService';
+import type { ProjectFilters } from '../types';
 
 export const queryKeys = {
   auth: {
