@@ -3,13 +3,11 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useMemo,
+  useCallback,
   ReactNode,
-  Dispatch,
-  SetStateAction,
 } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
-import { ApiResponse, SESSION_EXPIRED_EVENT } from '../lib/apiClient';
-import { authService, User } from '../services/authService';
+import { authService } from '../services/authService';
 import { forumService } from '../services/forumService';
 import { pollService } from '../services/pollService';
 import { trainingService } from '../services/trainingService';
@@ -17,36 +15,17 @@ import { eventService, CommunityEvent as ApiCommunityEvent, MyEventRegistration 
 import { projectService, CommunityProject as ApiCommunityProject } from '../services/projectService';
 import { CommunityNotification, notificationService } from '../services/notificationService';
 import {
-  CertificateData,
   CommunityEvent,
   ForumQuestion,
   TrainingResource,
   TrainingPathStep,
-  UserProfile,
   WorkshopPollOption,
 } from '../types';
+import { useAuth } from './AuthContext';
+import { useToast } from './ToastContext';
+import { useUi } from './UiContext';
 
-interface Toast {
-  message: string;
-  type: 'success' | 'error' | 'info';
-}
-
-interface AppContextType {
-  // Auth
-  user: User | null;
-  currentUser: UserProfile;
-  accessToken: string | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-
-  loginWithTokens: (
-    access: string,
-    refresh: string,
-    user: User,
-    redirectToHome?: boolean
-  ) => void;
-  logout: (revokeToken?: boolean) => Promise<void>;
-  refreshProfile: () => Promise<void>;
+interface AppDataContextType {
 
   events: CommunityEvent[];
   eventsLoading: boolean;
@@ -86,16 +65,12 @@ interface AppContextType {
     details: { name: string; email: string; phone: string }
   ) => Promise<void>;
   toggleTalentDirectoryConsent: (enabled: boolean) => Promise<void>;
-  // Toast
-  toast: Toast | null;
-  toastMessage: string | null;
-  showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
-  hideToast: () => void;
-  isSearchOpen: boolean;
-  setIsSearchOpen: Dispatch<SetStateAction<boolean>>;
-  certificateModalData: CertificateData | null;
-  setCertificateModalData: Dispatch<SetStateAction<CertificateData | null>>;
 }
+
+type AppContextType = AppDataContextType &
+  ReturnType<typeof useAuth> &
+  ReturnType<typeof useToast> &
+  ReturnType<typeof useUi> & { toastMessage: string | null };
 
 const splitEventItems = (value?: string | null): string[] =>
   value?.split(/\r?\n/).map((item) => item.trim()).filter(Boolean) ?? [];
@@ -124,16 +99,11 @@ const mapEvent = (event: ApiCommunityEvent): CommunityEvent => ({
   isFeatured: event.is_featured,
 });
 
-const AppContext = createContext<AppContextType | undefined>(undefined);
+const AppContext = createContext<AppDataContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [user, setUser] = useState<User | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
-  const [hasSession, setHasSession] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [toast, setToast] = useState<Toast | null>(null);
+  const { user, updateUser, isAuthenticated } = useAuth();
+  const { showToast } = useToast();
   const [events, setEvents] = useState<CommunityEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(true);
   const [eventsError, setEventsError] = useState<string | null>(null);
@@ -159,169 +129,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [workshopPollLoading, setWorkshopPollLoading] = useState(true);
   const [workshopPollError, setWorkshopPollError] = useState<string | null>(null);
   const [hasVotedPoll, setHasVotedPoll] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [certificateModalData, setCertificateModalData] =
-    useState<CertificateData | null>(null);
-  const clearSession = () => {
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
-    localStorage.removeItem('user');
-    setAccessToken(null);
-    setHasSession(false);
-    setUser(null);
-  };
-
-  // L'API client signale que la session ne peut plus être renouvelée
-  // (refresh token expiré ou révoqué) : on déconnecte proprement.
-  useEffect(() => {
-    const onExpired = () => {
-      clearSession();
-      navigate('/login', { replace: true });
-      showToast('Session expirée, veuillez vous reconnecter.', 'info');
-    };
-    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
-    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
-  }, [navigate]);
-
-  // Charger l'état d'authentification au démarrage
-  useEffect(() => {
-    let cancelled = false;
-
-    const savedAccess = localStorage.getItem('access_token');
-    const savedRefresh = localStorage.getItem('refresh_token');
-    setHasSession(Boolean(savedAccess || savedRefresh));
-    // Un access token périmé reste récupérable tant que le refresh token existe :
-    // apiClient le renouvelle tout seul lors de l'appel au profil.
-    if (!savedAccess && !savedRefresh) {
-      setIsLoading(false);
-      return;
-    }
-
-    let savedUser: User | null = null;
-    try {
-      savedUser = JSON.parse(localStorage.getItem('user') || 'null');
-    } catch {
-      savedUser = null;
-    }
-    setAccessToken(savedAccess);
-    setUser(savedUser);
-
-    const validate = async () => {
-      try {
-        const res = await authService.getProfile();
-        if (cancelled) return;
-
-        if (res.code === 200 && res.data) {
-          setUser(res.data);
-          setAccessToken(localStorage.getItem('access_token'));
-          localStorage.setItem('user', JSON.stringify(res.data));
-        } else if (res.code === 401) {
-          // Renouvellement impossible : la session est vraiment terminée.
-          clearSession();
-        }
-      } catch (error) {
-        // Serveur injoignable : ce n'est pas un token invalide, on garde la session.
-        console.warn('Serveur injoignable, session conservée.', error);
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-
-    validate();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const loginWithTokens = (
-    access: string,
-    refresh: string,
-    newUser: User,
-    redirectToHome = true
-  ) => {
-    localStorage.setItem('access_token', access);
-    localStorage.setItem('refresh_token', refresh);
-    localStorage.setItem('user', JSON.stringify(newUser));
-    setAccessToken(access);
-    setHasSession(true);
-    setUser(newUser);
-    if (redirectToHome) {
-      let destination = '/home';
-      const state = location.state as {
-        from?: { pathname?: string; search?: string; hash?: string };
-      } | null;
-      const requestedPath = state?.from?.pathname;
-
-      if (location.pathname === '/auth/github/callback') {
-        const savedPath = sessionStorage.getItem('auth_return_to');
-        sessionStorage.removeItem('auth_return_to');
-        if (savedPath?.startsWith('/') && !savedPath.startsWith('//')) {
-          destination = savedPath;
-        }
-      } else if (requestedPath?.startsWith('/') && !requestedPath.startsWith('//')) {
-        destination = `${requestedPath}${state?.from?.search ?? ''}${state?.from?.hash ?? ''}`;
-      }
-
-      navigate(destination, { replace: true });
-    }
-  };
-
-  const logout = async (revokeToken = true) => {
-    const logoutRequest = revokeToken && accessToken ? authService.logout() : null;
-    clearSession();
-    navigate('/', { replace: true });
-    showToast('Déconnexion réussie', 'success');
-
-    if (logoutRequest) {
-      try {
-        await logoutRequest;
-      } catch (error) {
-        console.error('Erreur lors du logout backend:', error);
-      }
-    }
-  };
-
-  const refreshProfile = async () => {
-    try {
-      const res: ApiResponse<User> = await authService.getProfile();
-
-      if (res.code === 200 && res.data) {
-        setUser(res.data);
-        localStorage.setItem('user', JSON.stringify(res.data));
-      }
-    } catch (error) {
-      console.error('Impossible de rafraîchir le profil', error);
-    }
-  };
-
-  const currentUser: UserProfile = {
-    id: user?.id || '',
-    firstName: user?.first_name || '',
-    lastName: user?.last_name || '',
-    email: user?.email || '',
-    phone: user?.phone || '',
-    city: user?.city || '',
-    title: user?.title || '',
-    bio: user?.bio || '',
-    skills: user?.skills ? user.skills.split(',').map((skill) => skill.trim()) : [],
-    githubUrl: user?.github_url,
-    linkedinUrl: user?.linkedin_url,
-    role: user?.is_mentor ? 'mentor' : 'member',
-    status: 'active',
-    isInTalentDirectory: user?.talent_directory_consent ?? false,
-    joinedAt: '',
-    avatarUrl: user?.avatar || undefined,
-    completedSteps: {
-      registered: true,
-      validated: true,
-      firstWorkshopAttended: false,
-      firstProjectSubmitted: false,
-      mentorRole: Boolean(user?.is_mentor),
-    },
-  };
-
-  const votePollOption = async (optionId: string) => {
+  const votePollOption = useCallback(async (optionId: string) => {
     if (hasVotedPoll) {
       throw new Error('Vous avez déjà voté pour un atelier.');
     }
@@ -331,16 +139,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
     setWorkshopPoll(response.data.options);
     setHasVotedPoll(response.data.hasVoted);
-  };
+  }, [hasVotedPoll]);
 
-  const submitWorkshopSuggestion = async (topic: string) => {
+  const submitWorkshopSuggestion = useCallback(async (topic: string) => {
     const response = await pollService.submitTopicSuggestion(topic);
     if (response.code !== 201) {
       throw new Error(response.message || 'Impossible de transmettre votre suggestion.');
     }
-  };
+  }, []);
 
-  const refreshForumQuestions = async () => {
+  const refreshForumQuestions = useCallback(async () => {
     setForumQuestionsLoading(true);
     setForumQuestionsError(null);
     try {
@@ -357,7 +165,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     } finally {
       setForumQuestionsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -421,7 +229,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   useEffect(() => {
     let cancelled = false;
-    if (!hasSession || !user) {
+    if (!isAuthenticated || !user) {
       setRegistrations([]);
       setRegistrationsError(null);
       setRegistrationsLoading(false);
@@ -453,9 +261,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => {
       cancelled = true;
     };
-  }, [hasSession, user?.id]);
+  }, [isAuthenticated, user?.id]);
 
-  const refreshNotifications = async () => {
+  const refreshNotifications = useCallback(async () => {
     setNotificationsLoading(true);
     setNotificationsError(null);
     try {
@@ -472,11 +280,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     } finally {
       setNotificationsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    if (!hasSession || !user) {
+    if (!isAuthenticated || !user) {
       setNotifications([]);
       setNotificationsError(null);
       setNotificationsLoading(false);
@@ -512,9 +320,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [hasSession, user?.id]);
+  }, [isAuthenticated, user?.id]);
 
-  const markNotificationRead = async (notificationId: string) => {
+  const markNotificationRead = useCallback(async (notificationId: string) => {
     const response = await notificationService.markAsRead(notificationId);
     if (response.code !== 200 || !response.data) {
       throw new Error(response.message || 'Impossible de marquer la notification comme lue.');
@@ -524,9 +332,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         notification.id === notificationId ? response.data! : notification
       )
     );
-  };
+  }, []);
 
-  const markAllNotificationsRead = async () => {
+  const markAllNotificationsRead = useCallback(async () => {
     const response = await notificationService.markAllAsRead();
     if (response.code !== 200 || !response.data) {
       throw new Error(response.message || 'Impossible de marquer les notifications comme lues.');
@@ -535,11 +343,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setNotifications((current) =>
       current.map((notification) => ({ ...notification, is_read: true, read_at: readAt }))
     );
-  };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
-    if (!hasSession || !user) {
+    if (!isAuthenticated || !user) {
       setForumQuestions([]);
       setForumQuestionsError(null);
       setForumQuestionsLoading(false);
@@ -573,7 +381,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => {
       cancelled = true;
     };
-  }, [hasSession, user?.id]);
+  }, [isAuthenticated, user?.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -639,7 +447,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   useEffect(() => {
     let cancelled = false;
-    if (!hasSession || !user) {
+    if (!isAuthenticated || !user) {
       setWorkshopPoll([]);
       setHasVotedPoll(false);
       setWorkshopPollError(null);
@@ -675,18 +483,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => {
       cancelled = true;
     };
-  }, [hasSession, user?.id]);
+  }, [isAuthenticated, user?.id]);
 
-  const addForumQuestion = async (title: string, content: string, tags: string[]) => {
+  const addForumQuestion = useCallback(async (title: string, content: string, tags: string[]) => {
     const response = await forumService.createQuestion({ title, content, tags });
     if (response.code !== 201 || !response.data) {
       throw new Error(response.message || 'Impossible de publier la question.');
     }
     setForumQuestionsError(null);
     setForumQuestions((questions) => [response.data!, ...questions]);
-  };
+  }, []);
 
-  const upvoteForumQuestion = async (questionId: string) => {
+  const upvoteForumQuestion = useCallback(async (questionId: string) => {
     const response = await forumService.toggleQuestionVote(questionId);
     if (response.code !== 200 || !response.data) {
       throw new Error(response.message || 'Impossible de voter pour cette question.');
@@ -697,9 +505,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         question.id === questionId ? response.data! : question
       )
     );
-  };
+  }, []);
 
-  const registerForEvent = async (
+  const registerForEvent = useCallback(async (
     eventId: string,
     details: { name: string; email: string; phone: string }
   ): Promise<void> => {
@@ -718,9 +526,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           : event
       )
     );
-  };
+  }, [user]);
 
-  const toggleTalentDirectoryConsent = async (enabled: boolean): Promise<void> => {
+  const toggleTalentDirectoryConsent = useCallback(async (enabled: boolean): Promise<void> => {
     const response = await authService.updateProfile({
       talent_directory_consent: enabled,
     });
@@ -729,78 +537,88 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         response.message || 'Impossible de mettre à jour le consentement à l’annuaire.'
       );
     }
-    setUser(response.data);
-    localStorage.setItem('user', JSON.stringify(response.data));
-  };
+    updateUser(response.data);
+  }, [updateUser]);
 
-  const showToast = (
-    message: string,
-    type: 'success' | 'error' | 'info' = 'info'
-  ) => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
-  };
-
-  const hideToast = () => setToast(null);
+  const value = useMemo<AppDataContextType>(
+    () => ({
+      events,
+      eventsLoading,
+      eventsError,
+      projects,
+      projectsLoading,
+      projectsError,
+      trainingResources,
+      trainingResourcesLoading,
+      trainingResourcesError,
+      trainingPath,
+      trainingPathLoading,
+      trainingPathError,
+      forumQuestions,
+      forumQuestionsLoading,
+      forumQuestionsError,
+      registrations,
+      registrationsLoading,
+      registrationsError,
+      notifications,
+      notificationsLoading,
+      notificationsError,
+      refreshNotifications,
+      markNotificationRead,
+      markAllNotificationsRead,
+      workshopPoll,
+      votePollOption,
+      workshopPollLoading,
+      workshopPollError,
+      hasVotedPoll,
+      submitWorkshopSuggestion,
+      refreshForumQuestions,
+      addForumQuestion,
+      upvoteForumQuestion,
+      registerForEvent,
+      toggleTalentDirectoryConsent,
+    }),
+    [
+      addForumQuestion,
+      events,
+      eventsError,
+      eventsLoading,
+      forumQuestions,
+      forumQuestionsError,
+      forumQuestionsLoading,
+      hasVotedPoll,
+      markAllNotificationsRead,
+      markNotificationRead,
+      notifications,
+      notificationsError,
+      notificationsLoading,
+      projects,
+      projectsError,
+      projectsLoading,
+      refreshForumQuestions,
+      refreshNotifications,
+      registerForEvent,
+      registrations,
+      registrationsError,
+      registrationsLoading,
+      submitWorkshopSuggestion,
+      toggleTalentDirectoryConsent,
+      trainingPath,
+      trainingPathError,
+      trainingPathLoading,
+      trainingResources,
+      trainingResourcesError,
+      trainingResourcesLoading,
+      upvoteForumQuestion,
+      votePollOption,
+      workshopPoll,
+      workshopPollError,
+      workshopPollLoading,
+    ]
+  );
 
   return (
-    <AppContext.Provider
-      value={{
-        user,
-        currentUser,
-        accessToken,
-        isAuthenticated: hasSession && !!user,
-        isLoading,
-        loginWithTokens,
-        logout,
-        refreshProfile,
-        events,
-        eventsLoading,
-        eventsError,
-        projects,
-        projectsLoading,
-        projectsError,
-        trainingResources,
-        trainingResourcesLoading,
-        trainingResourcesError,
-        trainingPath,
-        trainingPathLoading,
-        trainingPathError,
-        forumQuestions,
-        forumQuestionsLoading,
-        forumQuestionsError,
-        registrations,
-        registrationsLoading,
-        registrationsError,
-        notifications,
-        notificationsLoading,
-        notificationsError,
-        refreshNotifications,
-        markNotificationRead,
-        markAllNotificationsRead,
-        workshopPoll,
-        votePollOption,
-        workshopPollLoading,
-        workshopPollError,
-        hasVotedPoll,
-        submitWorkshopSuggestion,
-        refreshForumQuestions,
-        addForumQuestion,
-        upvoteForumQuestion,
-        registerForEvent,
-        toggleTalentDirectoryConsent,
-        toast,
-        toastMessage: toast?.message ?? null,
-        showToast,
-        hideToast,
-        isSearchOpen,
-        setIsSearchOpen,
-        certificateModalData,
-        setCertificateModalData,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+    <AppContext.Provider value={value}>{children}</AppContext.Provider>
   );
 };
 
@@ -809,5 +627,17 @@ export const useApp = () => {
   if (!context) {
     throw new Error('useApp doit être utilisé à l’intérieur de <AppProvider>');
   }
-  return context;
+  const auth = useAuth();
+  const toast = useToast();
+  const ui = useUi();
+  return useMemo(
+    () => ({
+      ...context,
+      ...auth,
+      ...toast,
+      ...ui,
+      toastMessage: toast.toast?.message ?? null,
+    }),
+    [auth, context, toast, ui]
+  );
 };

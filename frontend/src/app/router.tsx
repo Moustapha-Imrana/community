@@ -3,6 +3,9 @@ import { createBrowserRouter } from 'react-router-dom';
 import { AppShell } from './AppShell';
 import { ProtectedRoute } from './ProtectedRoute';
 import { AppProvider } from '../context/AppContext';
+import { AuthProvider } from '../context/AuthContext';
+import { ToastProvider } from '../context/ToastContext';
+import { UiProvider } from '../context/UiContext';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { LandingView } from '../components/views/LandingView';
 import { LoginView } from '../components/views/LoginView';
@@ -118,9 +121,15 @@ const routeElement = (view: React.ReactNode, label: string) => (
 );
 
 const AppProviders: React.FC = () => (
-  <AppProvider>
-    <AppShell />
-  </AppProvider>
+  <ToastProvider>
+    <AuthProvider>
+      <UiProvider>
+        <AppProvider>
+          <AppShell />
+        </AppProvider>
+      </UiProvider>
+    </AuthProvider>
+  </ToastProvider>
 );
 
 export const router = createBrowserRouter([

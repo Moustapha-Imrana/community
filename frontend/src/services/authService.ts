@@ -92,7 +92,7 @@ export const authService = {
    */
   async logout(): Promise<ApiResponse<null>> {
     return apiClient.post('/auth/logout/', {
-      refresh: localStorage.getItem('refresh_token'),
+      refresh: apiClient.getRefreshToken(),
     });
   },
 
@@ -142,8 +142,7 @@ export const authService = {
     });
 
     if (res.code === 200 && res.data?.access) {
-      localStorage.setItem('access_token', res.data.access);
-      if (res.data.refresh) localStorage.setItem('refresh_token', res.data.refresh);
+      apiClient.setTokens(res.data.access, res.data.refresh);
     }
     return res;
   },
