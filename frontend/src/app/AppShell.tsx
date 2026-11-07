@@ -1,10 +1,18 @@
 import React, { lazy, Suspense, useCallback } from 'react';
 import { useLocation, Outlet } from 'react-router-dom';
-import { Sidebar } from '../components/layout/Sidebar';
-import { Topbar } from '../components/layout/Topbar';
 import { Toast } from '../components/common/Toast';
 import { useApp } from '../context/AppContext';
 
+const Sidebar = lazy(() =>
+  import('../components/layout/Sidebar').then(({ Sidebar }) => ({
+    default: Sidebar,
+  }))
+);
+const Topbar = lazy(() =>
+  import('../components/layout/Topbar').then(({ Topbar }) => ({
+    default: Topbar,
+  }))
+);
 const SearchModal = lazy(() =>
   import('../components/modals/SearchModal').then(({ SearchModal }) => ({
     default: SearchModal,
@@ -51,17 +59,21 @@ export const AppShell: React.FC = () => {
 
   return (
     <div className="flex min-h-dvh w-full bg-white text-slate-900 transition-colors">
-      {showSidebar && (
-        <Sidebar
-          isOpen={isSidebarOpen}
-          onOpen={openSidebar}
-          onClose={closeSidebar}
-        />
-      )}
-      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
-        {showSidebar && isAuthenticated && (
-          <Topbar onMenuClick={openSidebar} />
+      <Suspense fallback={null}>
+        {showSidebar && (
+          <Sidebar
+            isOpen={isSidebarOpen}
+            onOpen={openSidebar}
+            onClose={closeSidebar}
+          />
         )}
+      </Suspense>
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+        <Suspense fallback={null}>
+          {showSidebar && isAuthenticated && (
+            <Topbar onMenuClick={openSidebar} />
+          )}
+        </Suspense>
         <div className="flex w-full min-w-0 flex-1 flex-col">
           <Outlet />
         </div>

@@ -14,11 +14,14 @@ export default defineConfig(({ mode }) => {
             if (id.includes('/node_modules/react-dom/') || id.includes('/node_modules/react/')) {
               return 'vendor-react';
             }
-            if (id.includes('/node_modules/lucide-react/')) {
-              return 'vendor-lucide-react';
-            }
             if (id.includes('/node_modules/react-markdown/')) {
               return 'vendor-react-markdown';
+            }
+            if (
+              id.includes('/node_modules/@tanstack/react-query/') ||
+              id.includes('/node_modules/@tanstack/query-core/')
+            ) {
+              return 'vendor-tanstack-query';
             }
           },
         },
