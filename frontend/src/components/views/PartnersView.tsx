@@ -1,7 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../context/AppContext';
 import { Partner } from '../../types';
-import { partnerService } from '../../services/partnerService';
+import { PartnerProposalPayload, partnerService } from '../../services/partnerService';
+import { queryKeys } from '../../lib/queryKeys';
+import { requireApiData } from '../../lib/apiClient';
 import {
   Loader2,
   Send,
@@ -9,9 +12,19 @@ import {
 
 export const PartnersView: React.FC = () => {
   const { showToast } = useApp();
-  const [partners, setPartners] = useState<Partner[]>([]);
-  const [partnersLoading, setPartnersLoading] = useState(true);
-  const [partnersError, setPartnersError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const partnersQuery = useQuery({
+    queryKey: queryKeys.partners.list,
+    queryFn: async ({ signal }) =>
+      requireApiData(await partnerService.getPartners({ signal })),
+  });
+  const partners = partnersQuery.data ?? [];
+  const partnersLoading = partnersQuery.isLoading;
+  const partnersError = partnersQuery.error instanceof Error
+    ? partnersQuery.error.message
+    : partnersQuery.error
+      ? 'Impossible de charger les partenaires.'
+      : null;
   const [partnerOrg, setPartnerOrg] = useState('');
   const [partnerType, setPartnerType] = useState<Partner['type']>('Entreprise');
   const [partnerCity, setPartnerCity] = useState('');
@@ -23,37 +36,22 @@ export const PartnersView: React.FC = () => {
   const [contactEmail, setContactEmail] = useState('');
   const [supportType, setSupportType] = useState('Mise à disposition de salle ou connexion');
   const [proposalDetails, setProposalDetails] = useState('');
-  const [proposalLoading, setProposalLoading] = useState(false);
-
-  const loadPartners = async () => {
-    setPartnersLoading(true);
-    setPartnersError(null);
-    try {
-      const response = await partnerService.getPartners();
-      if (response.code === 200 && response.data) {
-        setPartners(response.data);
-      } else {
-        setPartnersError(response.message || 'Impossible de charger les partenaires.');
-      }
-    } catch (error) {
-      console.error('Impossible de charger les partenaires.', error);
-      setPartnersError('Impossible de contacter le serveur pour charger les partenaires.');
-    } finally {
-      setPartnersLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void loadPartners();
-  }, []);
+  const proposalMutation = useMutation({
+    mutationFn: async (payload: PartnerProposalPayload) =>
+      requireApiData(await partnerService.submitProposal(payload), 201),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.partners.all });
+    },
+  });
+  const proposalLoading = proposalMutation.isPending;
+  const loadPartners = () => partnersQuery.refetch();
 
   const handlePartnerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (proposalLoading) return;
 
-    setProposalLoading(true);
     try {
-      const response = await partnerService.submitProposal({
+      await proposalMutation.mutateAsync({
         organization: partnerOrg.trim(),
         partner_type: partnerType,
         city: partnerCity.trim(),
@@ -65,11 +63,6 @@ export const PartnersView: React.FC = () => {
         details: proposalDetails.trim(),
         logo: partnerLogo,
       });
-
-      if (response.code !== 201) {
-        showToast(response.message || 'Impossible d’envoyer la proposition.', 'error');
-        return;
-      }
 
       showToast(
         `Merci ! Votre proposition de partenariat pour "${partnerOrg}" a été transmise au bureau de coordination de La Cellule.`,
@@ -88,9 +81,10 @@ export const PartnersView: React.FC = () => {
       setProposalDetails('');
     } catch (error) {
       console.error('Impossible de transmettre la proposition de partenariat.', error);
-      showToast('Impossible de contacter le serveur.', 'error');
-    } finally {
-      setProposalLoading(false);
+      showToast(
+        error instanceof Error ? error.message : 'Impossible de contacter le serveur.',
+        'error'
+      );
     }
   };
 

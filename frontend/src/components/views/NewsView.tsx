@@ -1,7 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useApp } from '../../context/AppContext';
 import { NewsArticle } from '../../types';
 import { newsService } from '../../services/newsService';
+import { queryKeys } from '../../lib/queryKeys';
+import { requireApiData } from '../../lib/apiClient';
 import {
   User,
   ArrowRight,
@@ -9,60 +12,43 @@ import {
 
 export const NewsView: React.FC = () => {
   const { showToast } = useApp();
-  const [news, setNews] = useState<NewsArticle[]>([]);
-  const [newsLoading, setNewsLoading] = useState(true);
-  const [newsError, setNewsError] = useState<string | null>(null);
   const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(null);
-  const [articleLoading, setArticleLoading] = useState(false);
-  const articleRequestId = useRef(0);
-
-  const loadNews = async () => {
-    setNewsLoading(true);
-    setNewsError(null);
-    try {
-      const response = await newsService.getArticles();
-      if (response.code === 200 && response.data) {
-        setNews(response.data);
-      } else {
-        setNewsError(response.message || 'Impossible de charger les actualités.');
-      }
-    } catch (error) {
-      console.error('Impossible de charger les actualités.', error);
-      setNewsError('Impossible de contacter le serveur pour charger les actualités.');
-    } finally {
-      setNewsLoading(false);
-    }
-  };
+  const newsQuery = useQuery({
+    queryKey: queryKeys.news.list,
+    queryFn: async ({ signal }) =>
+      requireApiData(await newsService.getArticles({ signal })),
+  });
+  const news = newsQuery.data ?? [];
+  const newsLoading = newsQuery.isLoading;
+  const newsError = newsQuery.error instanceof Error
+    ? newsQuery.error.message
+    : newsQuery.error
+      ? 'Impossible de charger les actualités.'
+      : null;
+  const articleQuery = useQuery({
+    queryKey: queryKeys.news.detail(selectedArticle?.slug ?? ''),
+    enabled: Boolean(selectedArticle),
+    queryFn: async ({ signal }) => {
+      if (!selectedArticle) throw new Error('Aucun article sélectionné.');
+      return requireApiData(await newsService.getArticle(selectedArticle.slug, { signal }));
+    },
+  });
+  const articleLoading = articleQuery.isLoading;
+  const displayedArticle = articleQuery.data ?? selectedArticle;
 
   useEffect(() => {
-    void loadNews();
-  }, []);
+    if (newsQuery.error) console.error('Impossible de charger les actualités.', newsQuery.error);
+  }, [newsQuery.error]);
 
-  const openArticle = async (article: NewsArticle) => {
-    const requestId = ++articleRequestId.current;
-    setSelectedArticle(article);
-    setArticleLoading(true);
-    try {
-      const response = await newsService.getArticle(article.slug);
-      if (requestId !== articleRequestId.current) return;
-      if (response.code === 200 && response.data) {
-        setSelectedArticle(response.data);
-      } else {
-        showToast(response.message || 'Impossible de charger cet article.', 'error');
-      }
-    } catch (error) {
-      if (requestId !== articleRequestId.current) return;
-      console.error('Impossible de charger le contenu de l’article.', error);
+  useEffect(() => {
+    if (articleQuery.error) {
+      console.error('Impossible de charger le contenu de l’article.', articleQuery.error);
       showToast('Impossible de contacter le serveur pour charger cet article.', 'error');
-    } finally {
-      if (requestId === articleRequestId.current) setArticleLoading(false);
     }
-  };
+  }, [articleQuery.error, showToast]);
 
   const closeArticle = () => {
-    articleRequestId.current += 1;
     setSelectedArticle(null);
-    setArticleLoading(false);
   };
 
   return (
@@ -92,7 +78,7 @@ export const NewsView: React.FC = () => {
             <p className="text-sm text-red-600">{newsError}</p>
             <button
               type="button"
-              onClick={() => void loadNews()}
+              onClick={() => void newsQuery.refetch()}
               className="text-sm font-semibold text-blue-700 hover:text-blue-800"
             >
               Réessayer
@@ -140,7 +126,7 @@ export const NewsView: React.FC = () => {
               </div>
 
               <button
-                onClick={() => void openArticle(art)}
+                onClick={() => setSelectedArticle(art)}
                 className="font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 transition"
               >
                 <span>Lire l'article</span>
@@ -152,22 +138,22 @@ export const NewsView: React.FC = () => {
       </div>
 
       {/* Article Reader Modal */}
-      {selectedArticle && (
+      {displayedArticle && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="max-w-2xl w-full bg-white rounded-3xl p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-200 animate-fade-in my-8 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-100">
               <div>
                 <span className="text-xs font-bold text-blue-700 uppercase tracking-wider">
-                  {selectedArticle.category} • {selectedArticle.readTime}
+                  {displayedArticle.category} • {displayedArticle.readTime}
                 </span>
                 <h2 className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
-                  {selectedArticle.title}
+                  {displayedArticle.title}
                 </h2>
                 <div className="flex items-center gap-3 text-xs text-slate-500 mt-2">
-                  <span>Par {selectedArticle.author}</span>
+                  <span>Par {displayedArticle.author}</span>
                   <span>•</span>
-                  <span>{new Date(selectedArticle.publishedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+                  <span>{new Date(displayedArticle.publishedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
                 </div>
               </div>
 
@@ -179,9 +165,9 @@ export const NewsView: React.FC = () => {
               </button>
             </div>
 
-            {selectedArticle.coverImage && (
+            {displayedArticle.coverImage && (
               <img
-                src={selectedArticle.coverImage}
+                src={displayedArticle.coverImage}
                 alt=""
                 className="max-h-80 w-full rounded-2xl object-cover"
               />
@@ -191,9 +177,20 @@ export const NewsView: React.FC = () => {
               <p className="py-8 text-center text-sm text-slate-500" role="status">
                 Chargement de l’article...
               </p>
+            ) : articleQuery.error ? (
+              <div className="space-y-3 text-center" role="alert">
+                <p className="text-sm text-red-700">{articleQuery.error.message}</p>
+                <button
+                  type="button"
+                  onClick={() => void articleQuery.refetch()}
+                  className="text-sm font-semibold text-blue-700 hover:text-blue-800"
+                >
+                  Réessayer
+                </button>
+              </div>
             ) : (
               <div className="space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line font-serif sm:text-base">
-                {selectedArticle.content}
+                {displayedArticle.content}
               </div>
             )}
 

@@ -1,4 +1,4 @@
-import { ApiResponse, apiClient } from '../lib/apiClient';
+import { ApiResponse, apiClient, RequestOptions } from '../lib/apiClient';
 import { Partner } from '../types';
 
 export interface PartnerProposalPayload {
@@ -21,8 +21,8 @@ export interface PartnerProposal {
 }
 
 export const partnerService = {
-  async getPartners(): Promise<ApiResponse<Partner[]>> {
-    return apiClient.getList<Partner>('/partners/');
+  async getPartners(options?: RequestOptions): Promise<ApiResponse<Partner[]>> {
+    return apiClient.getList<Partner>('/partners/', options);
   },
 
   async submitProposal(
