@@ -8,7 +8,8 @@ export const queryKeys = {
   events: {
     all: ['events'] as const,
     list: () => [...queryKeys.events.all, 'list'] as const,
-    registrations: () => [...queryKeys.events.all, 'registrations'] as const,
+    registrations: (userId?: string) =>
+      [...queryKeys.events.all, 'registrations', userId] as const,
   },
   projects: {
     all: ['projects'] as const,
@@ -33,6 +34,8 @@ export const queryKeys = {
   },
   notifications: {
     all: ['notifications'] as const,
+    list: (userId?: string) =>
+      [...queryKeys.notifications.all, 'list', userId] as const,
   },
   poll: {
     workshop: ['poll', 'workshop'] as const,

@@ -1,4 +1,4 @@
-import { ApiResponse, apiClient } from '../lib/apiClient';
+import { ApiResponse, apiClient, RequestOptions } from '../lib/apiClient';
 
 export interface CommunityNotification {
   id: string;
@@ -10,8 +10,8 @@ export interface CommunityNotification {
 }
 
 export const notificationService = {
-  getNotifications(): Promise<ApiResponse<CommunityNotification[]>> {
-    return apiClient.getList<CommunityNotification>('/notifications/');
+  getNotifications(options?: RequestOptions): Promise<ApiResponse<CommunityNotification[]>> {
+    return apiClient.getList<CommunityNotification>('/notifications/', options);
   },
 
   markAsRead(notificationId: string): Promise<ApiResponse<CommunityNotification>> {

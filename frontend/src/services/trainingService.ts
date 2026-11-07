@@ -1,4 +1,4 @@
-import { ApiResponse, apiClient } from '../lib/apiClient';
+import { ApiResponse, apiClient, RequestOptions } from '../lib/apiClient';
 import { TrainingPathStep, TrainingResource } from '../types';
 
 interface TrainingResourceResponse {
@@ -35,9 +35,10 @@ const mapTrainingResource = (resource: TrainingResourceResponse): TrainingResour
 });
 
 export const trainingService = {
-  async getResources(): Promise<ApiResponse<TrainingResource[]>> {
+  async getResources(options?: RequestOptions): Promise<ApiResponse<TrainingResource[]>> {
     const response = await apiClient.getList<TrainingResourceResponse>(
-      '/trainings/resources/'
+      '/trainings/resources/',
+      options
     );
     return {
       ...response,
@@ -55,9 +56,10 @@ export const trainingService = {
     };
   },
 
-  async getLearningPath(): Promise<ApiResponse<TrainingPathStep[]>> {
+  async getLearningPath(options?: RequestOptions): Promise<ApiResponse<TrainingPathStep[]>> {
     const response = await apiClient.getList<TrainingPathStepResponse>(
-      '/trainings/learning-path/'
+      '/trainings/learning-path/',
+      options
     );
     return {
       ...response,

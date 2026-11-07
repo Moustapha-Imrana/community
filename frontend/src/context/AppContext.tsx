@@ -1,13 +1,11 @@
 import React, {
   createContext,
   useContext,
-  useState,
-  useEffect,
   useMemo,
   useCallback,
   ReactNode,
 } from 'react';
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authService } from '../services/authService';
 import { forumService } from '../services/forumService';
 import { pollService } from '../services/pollService';
@@ -15,6 +13,7 @@ import { trainingService } from '../services/trainingService';
 import { eventService, CommunityEvent as ApiCommunityEvent, MyEventRegistration } from '../services/eventService';
 import { projectService, CommunityProject as ApiCommunityProject } from '../services/projectService';
 import { CommunityNotification, notificationService } from '../services/notificationService';
+import type { WorkshopPollState } from '../services/pollService';
 import {
   CommunityEvent,
   ForumQuestion,
@@ -171,25 +170,84 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const loadMoreForumQuestions = useCallback(async () => {
     await forumQuery.fetchNextPage();
   }, [forumQuery.fetchNextPage]);
-  const [projects, setProjects] = useState<ApiCommunityProject[]>([]);
-  const [projectsLoading, setProjectsLoading] = useState(true);
-  const [projectsError, setProjectsError] = useState<string | null>(null);
-  const [trainingResources, setTrainingResources] = useState<TrainingResource[]>([]);
-  const [trainingResourcesLoading, setTrainingResourcesLoading] = useState(true);
-  const [trainingResourcesError, setTrainingResourcesError] = useState<string | null>(null);
-  const [trainingPath, setTrainingPath] = useState<TrainingPathStep[]>([]);
-  const [trainingPathLoading, setTrainingPathLoading] = useState(true);
-  const [trainingPathError, setTrainingPathError] = useState<string | null>(null);
-  const [registrations, setRegistrations] = useState<MyEventRegistration[]>([]);
-  const [registrationsLoading, setRegistrationsLoading] = useState(true);
-  const [registrationsError, setRegistrationsError] = useState<string | null>(null);
-  const [notifications, setNotifications] = useState<CommunityNotification[]>([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(false);
-  const [notificationsError, setNotificationsError] = useState<string | null>(null);
-  const [workshopPoll, setWorkshopPoll] = useState<WorkshopPollOption[]>([]);
-  const [workshopPollLoading, setWorkshopPollLoading] = useState(true);
-  const [workshopPollError, setWorkshopPollError] = useState<string | null>(null);
-  const [hasVotedPoll, setHasVotedPoll] = useState(false);
+  const projectsQuery = useQuery({
+    queryKey: queryKeys.projects.list(),
+    queryFn: async ({ signal }) =>
+      requireApiData(await projectService.getProjects(undefined, { signal })),
+  });
+  const projects = projectsQuery.data ?? [];
+  const projectsLoading = projectsQuery.isLoading;
+  const projectsError = projectsQuery.error instanceof Error
+    ? projectsQuery.error.message
+    : projectsQuery.error
+      ? 'Impossible de charger les projets.'
+      : null;
+  const resourcesQuery = useQuery({
+    queryKey: queryKeys.trainings.resources(),
+    queryFn: async ({ signal }) =>
+      requireApiData(await trainingService.getResources({ signal })),
+  });
+  const trainingResources = resourcesQuery.data ?? [];
+  const trainingResourcesLoading = resourcesQuery.isLoading;
+  const trainingResourcesError = resourcesQuery.error instanceof Error
+    ? resourcesQuery.error.message
+    : resourcesQuery.error
+      ? 'Impossible de charger les supports de formation.'
+      : null;
+  const learningPathQuery = useQuery({
+    queryKey: queryKeys.trainings.learningPath(),
+    queryFn: async ({ signal }) =>
+      requireApiData(await trainingService.getLearningPath({ signal })),
+  });
+  const trainingPath = learningPathQuery.data ?? [];
+  const trainingPathLoading = learningPathQuery.isLoading;
+  const trainingPathError = learningPathQuery.error instanceof Error
+    ? learningPathQuery.error.message
+    : learningPathQuery.error
+      ? 'Impossible de charger le parcours débutant.'
+      : null;
+  const registrationsQuery = useQuery({
+    queryKey: queryKeys.events.registrations(user?.id),
+    enabled: isAuthenticated && Boolean(user),
+    queryFn: async ({ signal }) =>
+      requireApiData(await eventService.getMyRegistrations({ signal })),
+  });
+  const registrations = registrationsQuery.data ?? [];
+  const registrationsLoading = registrationsQuery.isLoading;
+  const registrationsError = registrationsQuery.error instanceof Error
+    ? registrationsQuery.error.message
+    : registrationsQuery.error
+      ? 'Impossible de charger vos inscriptions.'
+      : null;
+  const notificationsQuery = useQuery({
+    queryKey: queryKeys.notifications.list(user?.id),
+    enabled: isAuthenticated && Boolean(user),
+    queryFn: async ({ signal }) =>
+      requireApiData(await notificationService.getNotifications({ signal })),
+    refetchInterval: () =>
+      document.visibilityState === 'visible' ? 60_000 : false,
+  });
+  const notifications = notificationsQuery.data ?? [];
+  const notificationsLoading = notificationsQuery.isLoading;
+  const notificationsError = notificationsQuery.error instanceof Error
+    ? notificationsQuery.error.message
+    : notificationsQuery.error
+      ? 'Impossible de charger les notifications.'
+      : null;
+  const pollQuery = useQuery({
+    queryKey: queryKeys.poll.workshop,
+    enabled: isAuthenticated && Boolean(user),
+    queryFn: async ({ signal }) =>
+      requireApiData(await pollService.getWorkshopPoll({ signal })),
+  });
+  const workshopPoll = pollQuery.data?.options ?? [];
+  const workshopPollLoading = pollQuery.isLoading;
+  const workshopPollError = pollQuery.error instanceof Error
+    ? pollQuery.error.message
+    : pollQuery.error
+      ? 'Impossible de charger le sondage.'
+      : null;
+  const hasVotedPoll = pollQuery.data?.hasVoted ?? false;
   const votePollOption = useCallback(async (optionId: string) => {
     if (hasVotedPoll) {
       throw new Error('Vous avez déjà voté pour un atelier.');
@@ -198,153 +256,34 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (response.code !== 200 || !response.data) {
       throw new Error(response.message || 'Impossible d’enregistrer votre vote.');
     }
-    setWorkshopPoll(response.data.options);
-    setHasVotedPoll(response.data.hasVoted);
-  }, [hasVotedPoll]);
+    queryClient.setQueryData<WorkshopPollState>(queryKeys.poll.workshop, response.data);
+  }, [hasVotedPoll, queryClient]);
 
   const submitWorkshopSuggestion = useCallback(async (topic: string) => {
     const response = await pollService.submitTopicSuggestion(topic);
     if (response.code !== 201) {
       throw new Error(response.message || 'Impossible de transmettre votre suggestion.');
     }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const loadProjects = async () => {
-      setProjectsLoading(true);
-      setProjectsError(null);
-      try {
-        const response = await projectService.getProjects();
-        if (response.code !== 200 || !response.data) {
-          throw new Error(response.message || 'Impossible de charger les projets.');
-        }
-        if (!cancelled) setProjects(response.data);
-      } catch (error) {
-        console.error('Impossible de charger les projets.', error);
-        if (!cancelled) {
-          setProjectsError(
-            error instanceof Error ? error.message : 'Impossible de charger les projets.'
-          );
-        }
-      } finally {
-        if (!cancelled) setProjectsLoading(false);
-      }
-    };
-
-    void loadProjects();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!isAuthenticated || !user) {
-      setRegistrations([]);
-      setRegistrationsError(null);
-      setRegistrationsLoading(false);
-      return;
-    }
-
-    const loadRegistrations = async () => {
-      setRegistrationsLoading(true);
-      setRegistrationsError(null);
-      try {
-        const response = await eventService.getMyRegistrations();
-        if (response.code !== 200 || !response.data) {
-          throw new Error(response.message || 'Impossible de charger vos inscriptions.');
-        }
-        if (!cancelled) setRegistrations(response.data);
-      } catch (error) {
-        console.error('Impossible de charger vos inscriptions.', error);
-        if (!cancelled) {
-          setRegistrationsError(
-            error instanceof Error ? error.message : 'Impossible de charger vos inscriptions.'
-          );
-        }
-      } finally {
-        if (!cancelled) setRegistrationsLoading(false);
-      }
-    };
-
-    void loadRegistrations();
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated, user?.id]);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.poll.workshop });
+  }, [queryClient]);
 
   const refreshNotifications = useCallback(async () => {
-    setNotificationsLoading(true);
-    setNotificationsError(null);
-    try {
-      const response = await notificationService.getNotifications();
-      if (response.code !== 200 || !response.data) {
-        throw new Error(response.message || 'Impossible de charger les notifications.');
-      }
-      setNotifications(response.data);
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Impossible de charger les notifications.';
-      setNotificationsError(message);
-      throw error;
-    } finally {
-      setNotificationsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!isAuthenticated || !user) {
-      setNotifications([]);
-      setNotificationsError(null);
-      setNotificationsLoading(false);
-      return;
-    }
-
-    const loadNotifications = async () => {
-      setNotificationsLoading(true);
-      setNotificationsError(null);
-      try {
-        const response = await notificationService.getNotifications();
-        if (response.code !== 200 || !response.data) {
-          throw new Error(response.message || 'Impossible de charger les notifications.');
-        }
-        if (!cancelled) setNotifications(response.data);
-      } catch (error) {
-        console.error('Impossible de charger les notifications.', error);
-        if (!cancelled) {
-          setNotificationsError(
-            error instanceof Error ? error.message : 'Impossible de charger les notifications.'
-          );
-        }
-      } finally {
-        if (!cancelled) setNotificationsLoading(false);
-      }
-    };
-
-    void loadNotifications();
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void loadNotifications();
-    }, 60_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [isAuthenticated, user?.id]);
+    const result = await notificationsQuery.refetch();
+    if (result.error) throw result.error;
+  }, [notificationsQuery.refetch]);
 
   const markNotificationRead = useCallback(async (notificationId: string) => {
     const response = await notificationService.markAsRead(notificationId);
     if (response.code !== 200 || !response.data) {
       throw new Error(response.message || 'Impossible de marquer la notification comme lue.');
     }
-    setNotifications((current) =>
-      current.map((notification) =>
+    queryClient.setQueryData<CommunityNotification[]>(
+      queryKeys.notifications.list(user?.id),
+      (current = []) => current.map((notification) =>
         notification.id === notificationId ? response.data! : notification
       )
     );
-  }, []);
+  }, [queryClient, user?.id]);
 
   const markAllNotificationsRead = useCallback(async () => {
     const response = await notificationService.markAllAsRead();
@@ -352,112 +291,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       throw new Error(response.message || 'Impossible de marquer les notifications comme lues.');
     }
     const readAt = new Date().toISOString();
-    setNotifications((current) =>
-      current.map((notification) => ({ ...notification, is_read: true, read_at: readAt }))
+    queryClient.setQueryData<CommunityNotification[]>(
+      queryKeys.notifications.list(user?.id),
+      (current = []) => current.map((notification) => ({
+        ...notification,
+        is_read: true,
+        read_at: readAt,
+      }))
     );
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    trainingService.getResources()
-      .then((response) => {
-        if (response.code !== 200 || !response.data) {
-          throw new Error(response.message || 'Impossible de charger les supports de formation.');
-        }
-        if (!cancelled) {
-          setTrainingResources(response.data);
-          setTrainingResourcesError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error('Impossible de charger les supports de formation.', error);
-        if (!cancelled) {
-          setTrainingResourcesError(
-            error instanceof Error
-              ? error.message
-              : 'Impossible de charger les supports de formation.'
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setTrainingResourcesLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    trainingService.getLearningPath()
-      .then((response) => {
-        if (response.code !== 200 || !response.data) {
-          throw new Error(response.message || 'Impossible de charger le parcours débutant.');
-        }
-        if (!cancelled) {
-          setTrainingPath(response.data);
-          setTrainingPathError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error('Impossible de charger le parcours débutant.', error);
-        if (!cancelled) {
-          setTrainingPathError(
-            error instanceof Error
-              ? error.message
-              : 'Impossible de charger le parcours débutant.'
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setTrainingPathLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (!isAuthenticated || !user) {
-      setWorkshopPoll([]);
-      setHasVotedPoll(false);
-      setWorkshopPollError(null);
-      setWorkshopPollLoading(false);
-      return;
-    }
-
-    setWorkshopPollLoading(true);
-    setWorkshopPollError(null);
-    pollService.getWorkshopPoll()
-      .then((response) => {
-        if (response.code !== 200 || !response.data) {
-          throw new Error(response.message || 'Impossible de charger le sondage.');
-        }
-        if (!cancelled) {
-          setWorkshopPoll(response.data.options);
-          setHasVotedPoll(response.data.hasVoted);
-        }
-      })
-      .catch((error: unknown) => {
-        console.error('Impossible de charger le sondage.', error);
-        if (!cancelled) {
-          setWorkshopPollError(
-            error instanceof Error ? error.message : 'Impossible de charger le sondage.'
-          );
-          showToast('Impossible de charger le sondage.', 'error');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setWorkshopPollLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isAuthenticated, user?.id]);
+  }, [queryClient, user?.id]);
 
   const refreshForumQuestions = useCallback(async () => {
     const result = await forumQuery.refetch();
@@ -489,9 +331,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       throw new Error(response.message || 'Impossible d’enregistrer votre inscription.');
     }
 
-    if (user) {
-      setRegistrations((current) => [response.data!, ...current]);
-    }
     await queryClient.invalidateQueries({ queryKey: queryKeys.events.all });
   }, [queryClient, user]);
 

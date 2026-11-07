@@ -1,4 +1,4 @@
-import { apiClient, ApiResponse } from '../lib/apiClient';
+import { apiClient, ApiResponse, RequestOptions } from '../lib/apiClient';
 
 export interface CommunityProject {
   id: string; // UUID
@@ -59,7 +59,10 @@ export const projectService = {
   /**
    * Récupère la liste de tous les projets communautaires avec des filtres optionnels
    */
-  async getProjects(filters?: ProjectFilters): Promise<ApiResponse<CommunityProject[]>> {
+  async getProjects(
+    filters?: ProjectFilters,
+    options?: RequestOptions
+  ): Promise<ApiResponse<CommunityProject[]>> {
     const params = new URLSearchParams();
     if (filters?.category) params.set('category', filters.category);
     if (filters?.status) params.set('status', filters.status);
@@ -69,7 +72,10 @@ export const projectService = {
     }
 
     const query = params.toString();
-    return apiClient.getList<CommunityProject>(`/projects/${query ? `?${query}` : ''}`);
+    return apiClient.getList<CommunityProject>(
+      `/projects/${query ? `?${query}` : ''}`,
+      options
+    );
   },
 
   /**

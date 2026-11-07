@@ -1,4 +1,4 @@
-import { ApiResponse, apiClient } from '../lib/apiClient';
+import { ApiResponse, apiClient, RequestOptions } from '../lib/apiClient';
 import { WorkshopPollOption } from '../types';
 
 interface WorkshopPollOptionResponse {
@@ -34,8 +34,8 @@ const mapPollState = (poll: WorkshopPollResponse): WorkshopPollState => ({
 });
 
 export const pollService = {
-  async getWorkshopPoll(): Promise<ApiResponse<WorkshopPollState>> {
-    const response = await apiClient.get<WorkshopPollResponse>('/polls/workshop/');
+  async getWorkshopPoll(options?: RequestOptions): Promise<ApiResponse<WorkshopPollState>> {
+    const response = await apiClient.get<WorkshopPollResponse>('/polls/workshop/', options);
     return {
       ...response,
       data: response.data ? mapPollState(response.data) : null,
