@@ -80,7 +80,7 @@ export const requireApiData = <T>(
 
 type RefreshResult = 'ok' | 'invalid' | 'unreachable';
 
-class ApiClient {
+export class ApiClient {
   private baseUrl: string;
   // Un seul renouvellement à la fois, même si plusieurs requêtes reçoivent un 401 en même temps.
   private refreshing: Promise<RefreshResult> | null = null;
