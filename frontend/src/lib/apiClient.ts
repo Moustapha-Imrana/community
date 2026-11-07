@@ -36,11 +36,15 @@ export interface ApiResponse<T = any> {
   data: T | null;
 }
 
-interface PaginatedResponse<T> {
+export interface ApiPage<T> {
   count: number;
   next: string | null;
   previous: string | null;
   results: T[];
+}
+
+export interface RequestOptions {
+  signal?: AbortSignal;
 }
 
 /**
@@ -57,6 +61,38 @@ export class NetworkError extends Error {
   }
 }
 
+export class RequestTimeoutError extends NetworkError {
+  constructor(url: string, timeoutMs: number) {
+    super(`Impossible de joindre le serveur : délai dépassé (${timeoutMs / 1000} s).`, url);
+    this.name = 'RequestTimeoutError';
+  }
+}
+
+export class ApiResponseError extends Error {
+  constructor(
+    readonly response: ApiResponse<unknown>,
+    readonly url?: string
+  ) {
+    super(response.message || `Erreur API (HTTP ${response.code}).`);
+    this.name = 'ApiResponseError';
+  }
+}
+
+export const requireApiData = <T>(
+  response: ApiResponse<T>,
+  expectedStatus?: number
+): T => {
+  if (
+    response.code < 200 ||
+    response.code >= 300 ||
+    response.data === null ||
+    (expectedStatus !== undefined && response.code !== expectedStatus)
+  ) {
+    throw new ApiResponseError(response);
+  }
+  return response.data;
+};
+
 type RefreshResult = 'ok' | 'invalid' | 'unreachable';
 
 class ApiClient {
@@ -66,6 +102,24 @@ class ApiClient {
 
   constructor(baseUrl: string) {
     this.baseUrl = baseUrl;
+  }
+
+  getAccessToken(): string | null {
+    return localStorage.getItem(ACCESS_KEY);
+  }
+
+  getRefreshToken(): string | null {
+    return localStorage.getItem(REFRESH_KEY);
+  }
+
+  setTokens(access: string, refresh: string): void {
+    localStorage.setItem(ACCESS_KEY, access);
+    localStorage.setItem(REFRESH_KEY, refresh);
+  }
+
+  clearTokens(): void {
+    localStorage.removeItem(ACCESS_KEY);
+    localStorage.removeItem(REFRESH_KEY);
   }
 
   private getHeaders(endpoint: string, hasJsonBody: boolean): Record<string, string> {
@@ -137,15 +191,20 @@ class ApiClient {
     }
 
     let res: Response;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
       res = await fetch(`${this.baseUrl}${REFRESH_ENDPOINT}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ refresh }),
+        signal: controller.signal,
       });
     } catch {
       // Panne réseau : ce n'est pas la preuve d'un refresh token invalide.
       return 'unreachable';
+    } finally {
+      clearTimeout(timer);
     }
 
     // Une erreur serveur ou un throttling ne prouve pas que le jeton est invalide.
@@ -175,8 +234,7 @@ class ApiClient {
   }
 
   private expireSession() {
-    localStorage.removeItem(ACCESS_KEY);
-    localStorage.removeItem(REFRESH_KEY);
+    this.clearTokens();
     localStorage.removeItem(USER_KEY);
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   }
@@ -186,14 +244,18 @@ class ApiClient {
     endpoint: string,
     body?: any,
     isFormData = false,
-    isRetry = false
+    isRetry = false,
+    options: RequestOptions = {}
   ): Promise<ApiResponse<T>> {
     const url = `${this.baseUrl}${endpoint}`;
     const controller = new AbortController();
+    const abortFromCaller = () => controller.abort(options.signal?.reason);
+    options.signal?.addEventListener('abort', abortFromCaller, { once: true });
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
     let response: Response;
     try {
+      if (options.signal?.aborted) abortFromCaller();
       response = await fetch(url, {
         method,
         headers: this.getHeaders(endpoint, body !== undefined && !isFormData),
@@ -201,21 +263,24 @@ class ApiClient {
         signal: controller.signal,
       });
     } catch (err) {
-      const reason =
-        (err as Error)?.name === 'AbortError'
-          ? `délai dépassé (${REQUEST_TIMEOUT_MS / 1000} s)`
-          : 'serveur injoignable ou requête bloquée (CORS)';
-      console.error(`[API] ${method} ${url} : ${reason}`, err);
-      throw new NetworkError(`Impossible de joindre le serveur : ${reason}.`, url);
+      if (options.signal?.aborted) {
+        throw options.signal.reason ?? err;
+      }
+      if (controller.signal.aborted) {
+        throw new RequestTimeoutError(url, REQUEST_TIMEOUT_MS);
+      }
+      console.error(`[API] ${method} ${url} : serveur injoignable ou requête bloquée (CORS)`, err);
+      throw new NetworkError('Impossible de joindre le serveur : serveur injoignable ou requête bloquée (CORS).', url);
     } finally {
       clearTimeout(timer);
+      options.signal?.removeEventListener('abort', abortFromCaller);
     }
 
     // Access token expiré : on le renouvelle une fois, puis on rejoue la requête.
     if (response.status === 401 && !isRetry && !isPublicEndpoint(endpoint)) {
       const result = await this.refreshAccessToken();
       if (result === 'ok') {
-        return this.request<T>(method, endpoint, body, isFormData, true);
+        return this.request<T>(method, endpoint, body, isFormData, true, options);
       }
       if (result === 'unreachable') {
         throw new NetworkError('Impossible de renouveler la session : serveur injoignable.', url);
@@ -226,15 +291,43 @@ class ApiClient {
     return this.handleResponse<T>(response);
   }
 
-  get<T = any>(endpoint: string) {
-    return this.request<T>('GET', endpoint);
+  get<T = any>(endpoint: string, options?: RequestOptions) {
+    return this.request<T>('GET', endpoint, undefined, false, false, options);
   }
 
-  async getList<T>(endpoint: string): Promise<ApiResponse<T[]>> {
+  async getPage<T>(endpoint: string, options?: RequestOptions): Promise<ApiResponse<ApiPage<T>>> {
+    const response = await this.get<T[] | ApiPage<T>>(endpoint, options);
+    if (response.code < 200 || response.code >= 300 || response.data === null) {
+      return { ...response, data: null };
+    }
+
+    if (Array.isArray(response.data)) {
+      return {
+        ...response,
+        data: {
+          count: response.data.length,
+          next: null,
+          previous: null,
+          results: response.data,
+        },
+      };
+    }
+
+    if (!Array.isArray(response.data.results)) {
+      throw new ApiResponseError({
+        code: response.code,
+        message: `Format de pagination invalide pour ${endpoint}.`,
+        data: null,
+      }, endpoint);
+    }
+    return { ...response, data: response.data };
+  }
+
+  async getList<T>(endpoint: string, options?: RequestOptions): Promise<ApiResponse<T[]>> {
     const visited = new Set<string>();
     const results: T[] = [];
     let currentEndpoint = endpoint;
-    let firstResponse: ApiResponse<T[] | PaginatedResponse<T>> | null = null;
+    let firstResponse: ApiResponse<T[] | ApiPage<T>> | null = null;
 
     while (true) {
       if (visited.has(currentEndpoint)) {
@@ -242,7 +335,7 @@ class ApiClient {
       }
       visited.add(currentEndpoint);
 
-      const response = await this.get<T[] | PaginatedResponse<T>>(currentEndpoint);
+      const response = await this.get<T[] | ApiPage<T>>(currentEndpoint, options);
       firstResponse ??= response;
       if (response.code < 200 || response.code >= 300 || response.data === null) {
         if (currentEndpoint === endpoint) {
@@ -288,20 +381,35 @@ class ApiClient {
     return { ...firstResponse, data: results };
   }
 
-  post<T = any>(endpoint: string, body?: any, isFormData = false) {
-    return this.request<T>('POST', endpoint, body, isFormData);
+  post<T = any>(
+    endpoint: string,
+    body?: any,
+    isFormData = false,
+    options?: RequestOptions
+  ) {
+    return this.request<T>('POST', endpoint, body, isFormData, false, options);
   }
 
-  put<T = any>(endpoint: string, body?: any, isFormData = false) {
-    return this.request<T>('PUT', endpoint, body, isFormData);
+  put<T = any>(
+    endpoint: string,
+    body?: any,
+    isFormData = false,
+    options?: RequestOptions
+  ) {
+    return this.request<T>('PUT', endpoint, body, isFormData, false, options);
   }
 
-  patch<T = any>(endpoint: string, body?: any, isFormData = false) {
-    return this.request<T>('PATCH', endpoint, body, isFormData);
+  patch<T = any>(
+    endpoint: string,
+    body?: any,
+    isFormData = false,
+    options?: RequestOptions
+  ) {
+    return this.request<T>('PATCH', endpoint, body, isFormData, false, options);
   }
 
-  delete<T = any>(endpoint: string) {
-    return this.request<T>('DELETE', endpoint);
+  delete<T = any>(endpoint: string, options?: RequestOptions) {
+    return this.request<T>('DELETE', endpoint, undefined, false, false, options);
   }
 }
 
