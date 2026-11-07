@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApp } from '../../context/AppContext';
 import { ForumAnswer, ForumQuestion } from '../../types';
 import { forumService } from '../../services/forumService';
+import { queryKeys } from '../../lib/queryKeys';
+import { requireApiData } from '../../lib/apiClient';
 import {
   MessageSquare,
   Search,
@@ -25,14 +28,49 @@ export const ForumView: React.FC = () => {
     refreshForumQuestions,
     showToast,
   } = useApp();
+  const queryClient = useQueryClient();
   const [selectedTag, setSelectedTag] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isAsking, setIsAsking] = useState(false);
   const [activeQuestion, setActiveQuestion] = useState<ForumQuestion | null>(null);
-  const [answers, setAnswers] = useState<ForumAnswer[]>([]);
-  const [answersLoading, setAnswersLoading] = useState(false);
-  const [answersError, setAnswersError] = useState<string | null>(null);
-  const [isReplying, setIsReplying] = useState(false);
+  const answersQuery = useQuery({
+    queryKey: queryKeys.forum.answers(activeQuestion?.id ?? ''),
+    enabled: Boolean(activeQuestion),
+    queryFn: async ({ signal }) => {
+      if (!activeQuestion) throw new Error('Aucune discussion sélectionnée.');
+      return requireApiData(await forumService.getAnswers(activeQuestion.id, { signal }));
+    },
+  });
+  const answers = answersQuery.data ?? [];
+  const answersLoading = answersQuery.isLoading;
+  const answersError = answersQuery.error instanceof Error
+    ? answersQuery.error.message
+    : answersQuery.error
+      ? 'Impossible de charger les réponses.'
+      : null;
+  const replyMutation = useMutation({
+    mutationFn: async ({
+      questionId,
+      content,
+      parentId,
+    }: {
+      questionId: string;
+      content: string;
+      parentId: string | null;
+    }) => requireApiData(
+      await forumService.createAnswer(questionId, content, parentId),
+      201
+    ),
+    onSuccess: async (_answer, variables) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.forum.answers(variables.questionId),
+        }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.forum.all }),
+      ]);
+    },
+  });
+  const isReplying = replyMutation.isPending;
   const [replyTo, setReplyTo] = useState<ForumAnswer | null>(null);
   const [isVoting, setIsVoting] = useState<string | null>(null);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -87,24 +125,9 @@ export const ForumView: React.FC = () => {
     }
   };
 
-  const openQuestion = async (question: ForumQuestion) => {
+  const openQuestion = (question: ForumQuestion) => {
     setActiveQuestion(question);
-    setAnswers([]);
     setReplyTo(null);
-    setAnswersError(null);
-    setAnswersLoading(true);
-    try {
-      const response = await forumService.getAnswers(question.id);
-      if (response.code !== 200 || !response.data) {
-        throw new Error(response.message || 'Impossible de charger les réponses.');
-      }
-      setAnswers(response.data);
-    } catch (error) {
-      console.error('Erreur lors du chargement des réponses du forum.', error);
-      setAnswersError(error instanceof Error ? error.message : 'Impossible de charger les réponses.');
-    } finally {
-      setAnswersLoading(false);
-    }
   };
 
   const handleVote = async (question: ForumQuestion) => {
@@ -123,35 +146,21 @@ export const ForumView: React.FC = () => {
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!replyText.trim() || !activeQuestion || isReplying) return;
-    setIsReplying(true);
-    setAnswersError(null);
     try {
-      const response = await forumService.createAnswer(
-        activeQuestion.id,
-        replyText.trim(),
-        replyTo?.id ?? null
-      );
-      if (response.code !== 201 || !response.data) {
-        throw new Error(response.message || 'Impossible de publier la réponse.');
-      }
-      setAnswers((current) => [...current, response.data!]);
+      await replyMutation.mutateAsync({
+        questionId: activeQuestion.id,
+        content: replyText.trim(),
+        parentId: replyTo?.id ?? null,
+      });
       setActiveQuestion((current) =>
         current ? { ...current, answersCount: current.answersCount + 1 } : current
       );
       setReplyText('');
       setReplyTo(null);
       showToast('Votre réponse a été publiée.', 'success');
-      try {
-        await refreshForumQuestions();
-      } catch (refreshError) {
-        console.error('Réponse publiée, mais le forum n’a pas pu être actualisé.', refreshError);
-        showToast('Réponse publiée, mais le forum n’a pas pu être actualisé.', 'info');
-      }
     } catch (error) {
       console.error('Erreur lors de la publication de la réponse.', error);
-      setAnswersError(error instanceof Error ? error.message : 'Impossible de publier la réponse.');
-    } finally {
-      setIsReplying(false);
+      showToast(error instanceof Error ? error.message : 'Impossible de publier la réponse.', 'error');
     }
   };
 

@@ -93,9 +93,13 @@ export const forumService = {
     };
   },
 
-  async getAnswers(questionId: string): Promise<ApiResponse<ForumAnswer[]>> {
+  async getAnswers(
+    questionId: string,
+    options?: RequestOptions
+  ): Promise<ApiResponse<ForumAnswer[]>> {
     const response = await apiClient.getList<ForumAnswerResponse>(
-      `/forum/questions/${questionId}/answers/`
+      `/forum/questions/${questionId}/answers/`,
+      options
     );
     return {
       ...response,
