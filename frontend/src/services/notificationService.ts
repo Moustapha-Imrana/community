@@ -1,9 +1,17 @@
 import { apiClient } from '../lib/apiClient';
-import type { ApiCommunityNotification, ApiResponse, RequestOptions } from '../types';
+import type {
+  ApiCommunityNotification,
+  ApiPage,
+  ApiResponse,
+  RequestOptions,
+} from '../types';
 
 export const notificationService = {
-  getNotifications(options?: RequestOptions): Promise<ApiResponse<ApiCommunityNotification[]>> {
-    return apiClient.getFirstPageList<ApiCommunityNotification>('/notifications/', options);
+  getNotificationsPage(
+    page: number,
+    options?: RequestOptions
+  ): Promise<ApiResponse<ApiPage<ApiCommunityNotification>>> {
+    return apiClient.getPage<ApiCommunityNotification>(`/notifications/?page=${page}`, options);
   },
 
   markAsRead(notificationId: string): Promise<ApiResponse<ApiCommunityNotification>> {

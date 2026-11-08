@@ -1,9 +1,12 @@
 import { apiClient } from '../lib/apiClient';
-import type { ApiResponse, NewsArticle, RequestOptions } from '../types';
+import type { ApiPage, ApiResponse, NewsArticle, RequestOptions } from '../types';
 
 export const newsService = {
-  async getArticles(options?: RequestOptions): Promise<ApiResponse<NewsArticle[]>> {
-    return apiClient.getFirstPageList<NewsArticle>('/news/', options);
+  async getArticlesPage(
+    page: number,
+    options?: RequestOptions
+  ): Promise<ApiResponse<ApiPage<NewsArticle>>> {
+    return apiClient.getPage<NewsArticle>(`/news/?page=${page}`, options);
   },
 
   async getArticle(slug: string, options?: RequestOptions): Promise<ApiResponse<NewsArticle>> {

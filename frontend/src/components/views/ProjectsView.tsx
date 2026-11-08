@@ -25,7 +25,16 @@ import {
 } from 'lucide-react';
 
 export const ProjectsView: React.FC = () => {
-  const { user, showToast, projects, projectsLoading, projectsError } = useApp();
+  const {
+    user,
+    showToast,
+    projects,
+    projectsLoading,
+    projectsError,
+    projectsHasNextPage,
+    projectsLoadingMore,
+    loadMoreProjects,
+  } = useApp();
   const queryClient = useQueryClient();
   
   // Modals states
@@ -469,6 +478,22 @@ export const ProjectsView: React.FC = () => {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {!projectsLoading && !projectsError && projectsHasNextPage && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => void loadMoreProjects().catch((error) => {
+              console.error('Impossible de charger la suite des projets.', error);
+              showToast('Impossible de charger la suite des projets.', 'error');
+            })}
+            disabled={projectsLoadingMore}
+            className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          >
+            {projectsLoadingMore ? 'Chargement…' : 'Afficher plus de projets'}
+          </button>
         </div>
       )}
 

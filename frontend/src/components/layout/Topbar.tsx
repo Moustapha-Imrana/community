@@ -165,6 +165,9 @@ interface NotificationsMenuProps {
   onMarkAllRead: () => void;
   loading: boolean;
   error: string | null;
+  hasMore: boolean;
+  loadingMore: boolean;
+  onLoadMore: () => void;
 }
 
 const NotificationsMenu = memo(function NotificationsMenu({
@@ -172,7 +175,10 @@ const NotificationsMenu = memo(function NotificationsMenu({
   onSelect,
   onMarkAllRead,
   loading,
-  error
+  error,
+  hasMore,
+  loadingMore,
+  onLoadMore
 }: NotificationsMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -232,6 +238,7 @@ const NotificationsMenu = memo(function NotificationsMenu({
               <p className="mt-0.5 text-[11px] text-slate-500">Les nouveautés de la communauté s’afficheront ici.</p>
             </div>
           ) : (
+            <>
             <ul className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
               {items.map((item) => (
                 <li key={item.id}>
@@ -260,6 +267,17 @@ const NotificationsMenu = memo(function NotificationsMenu({
                 </li>
               ))}
             </ul>
+            {hasMore && (
+              <button
+                type="button"
+                onClick={onLoadMore}
+                disabled={loadingMore}
+                className={`w-full border-t border-slate-100 px-4 py-2.5 text-[11px] font-semibold text-blue-600 hover:bg-slate-50 disabled:opacity-60 ${focusRing}`}
+              >
+                {loadingMore ? 'Chargement…' : 'Afficher plus'}
+              </button>
+            )}
+            </>
           )}
         </div>
       )}
@@ -289,6 +307,9 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
     notificationsLoading,
     notificationsError,
     markNotificationRead,
+    notificationsHasNextPage,
+    notificationsLoadingMore,
+    loadMoreNotifications,
     markAllNotificationsRead,
     showToast
   } = useApp();
@@ -454,6 +475,12 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
             onMarkAllRead={handleMarkAllRead}
             loading={notificationsLoading}
             error={notificationsError}
+            hasMore={notificationsHasNextPage}
+            loadingMore={notificationsLoadingMore}
+            onLoadMore={() => void loadMoreNotifications().catch((error: unknown) => {
+              console.error('Impossible de charger plus de notifications.', error);
+              showToast('Impossible de charger plus de notifications.', 'error');
+            })}
           />
 
           <span className="mx-1 h-7 w-px bg-slate-200" aria-hidden="true" />

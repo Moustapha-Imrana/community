@@ -5,7 +5,12 @@ import React, {
   useCallback,
   ReactNode,
 } from 'react';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { authService } from '../services/authService';
 import { forumService } from '../services/forumService';
 import { pollService } from '../services/pollService';
@@ -17,6 +22,7 @@ import type {
   ApiCommunityEvent,
   ApiCommunityNotification,
   ApiCommunityProject,
+  ApiPage,
   CommunityEvent,
   ForumQuestion,
   MyEventRegistration,
@@ -30,6 +36,7 @@ import { requireApiData } from '../lib/apiClient';
 import { useAuth } from './AuthContext';
 import { useToast } from './ToastContext';
 import { useUi } from './UiContext';
+import { getNextPageParam } from '../lib/pagination';
 
 interface AppDataContextType {
 
@@ -42,6 +49,9 @@ interface AppDataContextType {
   projects: ApiCommunityProject[];
   projectsLoading: boolean;
   projectsError: string | null;
+  projectsHasNextPage: boolean;
+  projectsLoadingMore: boolean;
+  loadMoreProjects: () => Promise<void>;
   trainingResources: TrainingResource[];
   trainingResourcesLoading: boolean;
   trainingResourcesError: string | null;
@@ -60,6 +70,9 @@ interface AppDataContextType {
   notifications: ApiCommunityNotification[];
   notificationsLoading: boolean;
   notificationsError: string | null;
+  notificationsHasNextPage: boolean;
+  notificationsLoadingMore: boolean;
+  loadMoreNotifications: () => Promise<void>;
   refreshNotifications: () => Promise<void>;
   markNotificationRead: (notificationId: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
@@ -113,6 +126,17 @@ const mapEvent = (event: ApiCommunityEvent): CommunityEvent => ({
 
 const AppContext = createContext<AppDataContextType | undefined>(undefined);
 
+type NotificationPages = InfiniteData<ApiPage<ApiCommunityNotification>>;
+
+const mapNotifications = (
+  data: NotificationPages | undefined,
+  update: (notification: ApiCommunityNotification) => ApiCommunityNotification
+): NotificationPages | undefined =>
+  data && {
+    ...data,
+    pages: data.pages.map((page) => ({ ...page, results: page.results.map(update) })),
+  };
+
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const { user, updateUser, isAuthenticated } = useAuth();
   const { showToast } = useToast();
@@ -122,13 +146,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) =>
       requireApiData(await eventService.getEventsPage(pageParam, { signal })),
-    getNextPageParam: (lastPage) => {
-      if (!lastPage.next) return undefined;
-      const nextPage = Number(
-        new URL(lastPage.next, window.location.origin).searchParams.get('page')
-      );
-      return Number.isInteger(nextPage) && nextPage > 0 ? nextPage : undefined;
-    },
+    getNextPageParam,
   });
   const events = useMemo(
     () => eventsQuery.data?.pages.flatMap((page) => page.results.map(mapEvent)) ?? [],
@@ -151,13 +169,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) =>
       requireApiData(await forumService.getQuestionsPage(pageParam, { signal })),
-    getNextPageParam: (lastPage) => {
-      if (!lastPage.next) return undefined;
-      const nextPage = Number(
-        new URL(lastPage.next, window.location.origin).searchParams.get('page')
-      );
-      return Number.isInteger(nextPage) && nextPage > 0 ? nextPage : undefined;
-    },
+    getNextPageParam,
   });
   const forumQuestions = useMemo(
     () => forumQuery.data?.pages.flatMap((page) => page.results) ?? [],
@@ -174,12 +186,22 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const loadMoreForumQuestions = useCallback(async () => {
     await forumQuery.fetchNextPage();
   }, [forumQuery.fetchNextPage]);
-  const projectsQuery = useQuery({
+  const projectsQuery = useInfiniteQuery({
     queryKey: queryKeys.projects.list(),
-    queryFn: async ({ signal }) =>
-      requireApiData(await projectService.getProjects(undefined, { signal })),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      requireApiData(await projectService.getProjectsPage(pageParam, undefined, { signal })),
+    getNextPageParam,
   });
-  const projects = projectsQuery.data ?? [];
+  const projects = useMemo(
+    () => projectsQuery.data?.pages.flatMap((page) => page.results) ?? [],
+    [projectsQuery.data]
+  );
+  const projectsHasNextPage = projectsQuery.hasNextPage ?? false;
+  const projectsLoadingMore = projectsQuery.isFetchingNextPage;
+  const loadMoreProjects = useCallback(async () => {
+    await projectsQuery.fetchNextPage();
+  }, [projectsQuery.fetchNextPage]);
   const projectsLoading = projectsQuery.isLoading;
   const projectsError = projectsQuery.error instanceof Error
     ? projectsQuery.error.message
@@ -223,15 +245,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     : registrationsQuery.error
       ? 'Impossible de charger vos inscriptions.'
       : null;
-  const notificationsQuery = useQuery({
+  const notificationsQuery = useInfiniteQuery({
     queryKey: queryKeys.notifications.list(user?.id),
     enabled: isAuthenticated && Boolean(user),
-    queryFn: async ({ signal }) =>
-      requireApiData(await notificationService.getNotifications({ signal })),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      requireApiData(await notificationService.getNotificationsPage(pageParam, { signal })),
+    getNextPageParam,
     refetchInterval: () =>
       document.visibilityState === 'visible' ? 60_000 : false,
   });
-  const notifications = notificationsQuery.data ?? [];
+  const notifications = useMemo(
+    () => notificationsQuery.data?.pages.flatMap((page) => page.results) ?? [],
+    [notificationsQuery.data]
+  );
+  const notificationsHasNextPage = notificationsQuery.hasNextPage ?? false;
+  const notificationsLoadingMore = notificationsQuery.isFetchingNextPage;
+  const loadMoreNotifications = useCallback(async () => {
+    await notificationsQuery.fetchNextPage();
+  }, [notificationsQuery.fetchNextPage]);
   const notificationsLoading = notificationsQuery.isLoading;
   const notificationsError = notificationsQuery.error instanceof Error
     ? notificationsQuery.error.message
@@ -289,11 +321,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (response.code !== 200 || !response.data) {
       throw new Error(response.message || 'Impossible de marquer la notification comme lue.');
     }
-    queryClient.setQueryData<ApiCommunityNotification[]>(
+    queryClient.setQueryData<NotificationPages>(
       queryKeys.notifications.list(user?.id),
-      (current = []) => current.map((notification) =>
-        notification.id === notificationId ? response.data! : notification
-      )
+      (current) =>
+        mapNotifications(current, (notification) =>
+          notification.id === notificationId ? response.data! : notification
+        )
     );
     await queryClient.invalidateQueries({
       queryKey: queryKeys.notifications.list(user?.id),
@@ -305,14 +338,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (response.code !== 200 || !response.data) {
       throw new Error(response.message || 'Impossible de marquer les notifications comme lues.');
     }
-    const readAt = new Date().toISOString();
-    queryClient.setQueryData<ApiCommunityNotification[]>(
+    queryClient.setQueryData<NotificationPages>(
       queryKeys.notifications.list(user?.id),
-      (current = []) => current.map((notification) => ({
-        ...notification,
-        is_read: true,
-        read_at: readAt,
-      }))
+      (current) =>
+        mapNotifications(current, (notification) => ({ ...notification, is_read: true }))
     );
     await queryClient.invalidateQueries({
       queryKey: queryKeys.notifications.list(user?.id),
@@ -376,6 +405,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       projects,
       projectsLoading,
       projectsError,
+      projectsHasNextPage,
+      projectsLoadingMore,
+      loadMoreProjects,
       trainingResources,
       trainingResourcesLoading,
       trainingResourcesError,
@@ -394,6 +426,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       notifications,
       notificationsLoading,
       notificationsError,
+      notificationsHasNextPage,
+      notificationsLoadingMore,
+      loadMoreNotifications,
       refreshNotifications,
       markNotificationRead,
       markAllNotificationsRead,
@@ -428,10 +463,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       loadMoreForumQuestions,
       notifications,
       notificationsError,
+      notificationsHasNextPage,
       notificationsLoading,
+      notificationsLoadingMore,
+      loadMoreNotifications,
       projects,
       projectsError,
       projectsLoading,
+      projectsHasNextPage,
+      projectsLoadingMore,
+      loadMoreProjects,
       refreshForumQuestions,
       refreshNotifications,
       registerForEvent,

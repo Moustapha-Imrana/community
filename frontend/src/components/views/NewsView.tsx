@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useApp } from '../../context/AppContext';
 import { NewsArticle } from '../../types';
 import { newsService } from '../../services/newsService';
 import { queryKeys } from '../../lib/queryKeys';
 import { requireApiData } from '../../lib/apiClient';
+import { getNextPageParam } from '../../lib/pagination';
 import {
   User,
   ArrowRight,
@@ -13,12 +14,17 @@ import {
 export const NewsView: React.FC = () => {
   const { showToast } = useApp();
   const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(null);
-  const newsQuery = useQuery({
+  const newsQuery = useInfiniteQuery({
     queryKey: queryKeys.news.list,
-    queryFn: async ({ signal }) =>
-      requireApiData(await newsService.getArticles({ signal })),
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      requireApiData(await newsService.getArticlesPage(pageParam, { signal })),
+    getNextPageParam,
   });
-  const news = newsQuery.data ?? [];
+  const news = useMemo(
+    () => newsQuery.data?.pages.flatMap((page) => page.results) ?? [],
+    [newsQuery.data]
+  );
   const newsLoading = newsQuery.isLoading;
   const newsError = newsQuery.error instanceof Error
     ? newsQuery.error.message
@@ -136,6 +142,19 @@ export const NewsView: React.FC = () => {
           </article>
         ))}
       </div>
+
+      {newsQuery.hasNextPage && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={() => void newsQuery.fetchNextPage()}
+            disabled={newsQuery.isFetchingNextPage}
+            className="rounded-xl border border-slate-300 px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          >
+            {newsQuery.isFetchingNextPage ? 'Chargement…' : 'Afficher plus d’actualités'}
+          </button>
+        </div>
+      )}
 
       {/* Article Reader Modal */}
       {displayedArticle && (

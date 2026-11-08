@@ -1,6 +1,7 @@
 import { apiClient } from '../lib/apiClient';
 import type {
   ApiCommunityProject,
+  ApiPage,
   ApiResponse,
   ProjectContribution,
   ProjectFilters,
@@ -10,25 +11,21 @@ import type {
 
 export const projectService = {
   /**
-   * Récupère la liste de tous les projets communautaires avec des filtres optionnels
+   * Récupère une page de projets communautaires, avec des filtres optionnels
    */
-  async getProjects(
+  async getProjectsPage(
+    page: number,
     filters?: ProjectFilters,
     options?: RequestOptions
-  ): Promise<ApiResponse<ApiCommunityProject[]>> {
-    const params = new URLSearchParams();
+  ): Promise<ApiResponse<ApiPage<ApiCommunityProject>>> {
+    const params = new URLSearchParams({ page: String(page) });
     if (filters?.category) params.set('category', filters.category);
     if (filters?.status) params.set('status', filters.status);
     if (filters?.search) params.set('search', filters.search);
     if (filters?.needsContributors !== undefined) {
       params.set('needsContributors', String(filters.needsContributors));
     }
-
-    const query = params.toString();
-    return apiClient.getFirstPageList<ApiCommunityProject>(
-      `/projects/${query ? `?${query}` : ''}`,
-      options
-    );
+    return apiClient.getPage<ApiCommunityProject>(`/projects/?${params}`, options);
   },
 
   /**
@@ -73,7 +70,7 @@ export const projectService = {
     projectId: string,
     options?: RequestOptions
   ): Promise<ApiResponse<ProjectContribution[]>> {
-    return apiClient.getFirstPageList<ProjectContribution>(
+    return apiClient.getAllPages<ProjectContribution>(
       `/projects/${projectId}/contributions/`,
       options
     );
@@ -90,6 +87,6 @@ export const projectService = {
    * Récupère la liste des demandes de contribution envoyées par l'utilisateur connecté
    */
   async getUserContributions(options?: RequestOptions): Promise<ApiResponse<ProjectContribution[]>> {
-    return apiClient.getFirstPageList<ProjectContribution>('/my-contributions/', options);
+    return apiClient.getAllPages<ProjectContribution>('/my-contributions/', options);
   },
 };
