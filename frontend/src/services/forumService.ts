@@ -79,7 +79,7 @@ export const forumService = {
     questionId: string,
     options?: RequestOptions
   ): Promise<ApiResponse<ForumAnswer[]>> {
-    const response = await apiClient.getFirstPageList<ApiForumAnswer>(
+    const response = await apiClient.getAllPages<ApiForumAnswer>(
       `/forum/questions/${questionId}/answers/`,
       options
     );

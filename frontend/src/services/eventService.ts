@@ -49,6 +49,6 @@ export const eventService = {
    * Mes inscriptions (utilisateur connecté)
    */
   async getMyRegistrations(options?: RequestOptions): Promise<ApiResponse<MyEventRegistration[]>> {
-    return apiClient.getFirstPageList<MyEventRegistration>('/events/my-registrations/', options);
+    return apiClient.getAllPages<MyEventRegistration>('/events/my-registrations/', options);
   },
 };

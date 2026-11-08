@@ -9,7 +9,7 @@ import type {
 
 export const partnerService = {
   async getPartners(options?: RequestOptions): Promise<ApiResponse<Partner[]>> {
-    return apiClient.getFirstPageList<Partner>('/partners/', options);
+    return apiClient.getAllPages<Partner>('/partners/', options);
   },
 
   async submitProposal(
