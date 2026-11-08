@@ -308,27 +308,34 @@ export class ApiClient {
     return { ...response, data: response.data };
   }
 
-  async getFirstPageList<T>(
+  /**
+   * Charge toutes les pages d'une collection bornée par nature (partenaires, formations...).
+   * S'arrête après `maxPages` pages et le signale en console : la liste est alors tronquée.
+   */
+  async getAllPages<T>(
     endpoint: string,
-    options?: RequestOptions
+    options?: RequestOptions,
+    maxPages = 10
   ): Promise<ApiResponse<T[]>> {
-    const response = await this.get<T[] | ApiPage<T>>(endpoint, options);
-    if (response.code < 200 || response.code >= 300 || response.data === null) {
-      return { ...response, data: null };
+    const separator = endpoint.includes('?') ? '&' : '?';
+    const items: T[] = [];
+    let last: ApiResponse<ApiPage<T>> | null = null;
+
+    for (let page = 1; page <= maxPages; page++) {
+      const response = await this.getPage<T>(
+        `${endpoint}${separator}page=${page}&page_size=100`,
+        options
+      );
+      if (!response.data) return { ...response, data: null };
+      items.push(...response.data.results);
+      last = response;
+      if (!response.data.next) return { ...response, data: items };
     }
 
-    if (Array.isArray(response.data)) {
-      return { ...response, data: response.data };
-    }
-
-    if (!Array.isArray(response.data.results)) {
-      throw new ApiResponseError({
-        code: response.code,
-        message: `Format de pagination invalide pour ${endpoint}.`,
-        data: null,
-      }, endpoint);
-    }
-    return { ...response, data: response.data.results };
+    console.warn(
+      `[API] ${endpoint} : plafond de ${maxPages} pages atteint, liste tronquée à ${items.length} éléments.`
+    );
+    return { ...last!, data: items };
   }
 
   post<T = any>(

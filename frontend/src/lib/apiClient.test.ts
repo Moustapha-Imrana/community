@@ -128,24 +128,57 @@ describe('ApiClient token refresh', () => {
     expect(storage.getItem('access_token')).toBeNull();
     expect(storage.getItem('refresh_token')).toBeNull();
   });
+});
 
-  it('does not automatically follow next links for ordinary list requests', async () => {
-    const fetchMock = vi.fn(async () =>
-      jsonResponse(200, {
-        count: 2,
-        next: 'https://api.example.test/items/?page=2',
-        previous: null,
-        results: [{ id: 1 }],
-      })
-    );
-    vi.stubGlobal('localStorage', createStorage());
-    vi.stubGlobal('window', new EventTarget());
-    vi.stubGlobal('fetch', fetchMock);
+const pagedFetch = (totalPages: number) =>
+  vi.fn(async (input: RequestInfo | URL) => {
+    const page = Number(new URL(String(input), 'http://x').searchParams.get('page'));
+    return jsonResponse(200, {
+      count: totalPages * 2,
+      next: page < totalPages ? `http://x/items/?page=${page + 1}` : null,
+      previous: null,
+      results: [{ id: page * 2 - 1 }, { id: page * 2 }],
+    });
+  });
 
-    const response = await new ApiClient('https://api.example.test')
-      .getFirstPageList<{ id: number }>('/items/');
+const stubBrowser = (fetchMock: ReturnType<typeof vi.fn>) => {
+  vi.stubGlobal('localStorage', createStorage());
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('fetch', fetchMock);
+};
 
-    expect(response.data).toEqual([{ id: 1 }]);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+describe('ApiClient.getAllPages', () => {
+  it('loads every page of a bounded collection', async () => {
+    const fetchMock = pagedFetch(3);
+    stubBrowser(fetchMock);
+
+    const res = await new ApiClient('https://api.example.test')
+      .getAllPages<{ id: number }>('/partners/');
+
+    expect(res.data?.map((item) => item.id)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps an existing query string', async () => {
+    const fetchMock = pagedFetch(1);
+    stubBrowser(fetchMock);
+
+    await new ApiClient('https://api.example.test').getAllPages('/items/?kind=a');
+
+    const url = new URL(String(fetchMock.mock.calls[0][0]), 'http://x');
+    expect(url.searchParams.get('kind')).toBe('a');
+    expect(url.searchParams.get('page')).toBe('1');
+  });
+
+  it('stops at the page cap and warns once', async () => {
+    const fetchMock = pagedFetch(50);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    stubBrowser(fetchMock);
+
+    const res = await new ApiClient('https://api.example.test').getAllPages('/partners/');
+
+    expect(fetchMock).toHaveBeenCalledTimes(10);
+    expect(res.data).toHaveLength(20);
+    expect(warn).toHaveBeenCalledTimes(1);
   });
 });
