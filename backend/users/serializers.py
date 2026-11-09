@@ -1,6 +1,10 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
+from pathlib import Path
+
+from .models import MembershipRequest
 
 User = get_user_model()
 
@@ -20,6 +24,7 @@ PROFILE_FIELDS = [
     "skills",
     "avatar",
     "is_mentor",
+    "talent_directory_consent",
 ]
 
 
@@ -38,6 +43,43 @@ class EmailValidationMixin:
 
 class UserSerializer(EmailValidationMixin, serializers.ModelSerializer):
     """Lecture et mise à jour du profil (aucun mot de passe ici)."""
+
+    def validate_avatar(self, value):
+        if value is None:
+            return value
+        if value.size > 2 * 1024 * 1024:
+            raise serializers.ValidationError("L’avatar ne peut pas dépasser 2 Mo.")
+
+        supported_types = {
+            ".jpg": ("image/jpeg", "JPEG"),
+            ".jpeg": ("image/jpeg", "JPEG"),
+            ".png": ("image/png", "PNG"),
+            ".webp": ("image/webp", "WEBP"),
+        }
+        extension = Path(value.name).suffix.lower()
+        expected_type = supported_types.get(extension)
+        if expected_type is None or expected_type[0] != getattr(value, "content_type", None):
+            raise serializers.ValidationError(
+                "L’extension et le type MIME de l’avatar doivent correspondre "
+                "(JPEG, PNG ou WebP)."
+            )
+        try:
+            with Image.open(value) as image:
+                actual_format = image.format
+                image.verify()
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+            raise serializers.ValidationError(
+                "Le contenu de l’avatar n’est pas une image valide."
+            ) from exc
+        finally:
+            value.seek(0)
+
+        if actual_format != expected_type[1]:
+            raise serializers.ValidationError(
+                "Le format réel de l’avatar ne correspond pas à son extension "
+                "et à son type MIME."
+            )
+        return value
 
     class Meta:
         model = User
@@ -74,6 +116,42 @@ class TalentContactSerializer(serializers.Serializer):
     def validate_subject(self, value):
         if "\r" in value or "\n" in value:
             raise serializers.ValidationError("L'objet ne peut pas contenir de saut de ligne.")
+        return value
+
+
+class MembershipRequestSerializer(serializers.ModelSerializer):
+    skills = serializers.CharField(allow_blank=True, max_length=500)
+    motivation = serializers.CharField(allow_blank=True, max_length=5000)
+    accepts_charter = serializers.BooleanField(write_only=True, required=True)
+
+    class Meta:
+        model = MembershipRequest
+        fields = [
+            "id",
+            "first_name",
+            "last_name",
+            "email",
+            "phone",
+            "city",
+            "status_category",
+            "title",
+            "skills",
+            "availability",
+            "motivation",
+            "talent_directory_consent",
+            "accepts_charter",
+            "status",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "status", "created_at", "updated_at"]
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+    def validate_accepts_charter(self, value):
+        if not value:
+            raise serializers.ValidationError("Vous devez accepter la charte.")
         return value
 
 
@@ -133,15 +211,6 @@ class RegisterSerializer(EmailValidationMixin, serializers.ModelSerializer):
 class LoginSerializer(serializers.Serializer):
     email = serializers.CharField(help_text="Email ou nom d'utilisateur")
     password = serializers.CharField(write_only=True, style={"input_type": "password"})
-
-class GoogleLoginSerializer(serializers.Serializer):
-    credential = serializers.CharField(help_text="Google ID Token / Credential")
-
-
-class GithubLoginSerializer(serializers.Serializer):
-    code = serializers.CharField(help_text="Code d'autorisation GitHub")
-    agree_terms = serializers.BooleanField(required=False, default=True)
-
 
 class ChangePasswordSerializer(serializers.Serializer):
     old_password = serializers.CharField(write_only=True)

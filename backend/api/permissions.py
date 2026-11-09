@@ -16,6 +16,7 @@ class IsOwnerOrReadOnly(permissions.BasePermission):
     """
 
     owner_fields = (
+        "created_by",
         "author",
         "submitted_by",
         "organizer",

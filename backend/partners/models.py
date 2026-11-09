@@ -34,6 +34,12 @@ class Partner(models.Model):
 
     class Meta:
         ordering = ["display_order", "name"]
+        indexes = [
+            models.Index(
+                fields=["is_published", "display_order", "name"],
+                name="partner_public_order_idx",
+            )
+        ]
 
     def __str__(self):
         return self.name

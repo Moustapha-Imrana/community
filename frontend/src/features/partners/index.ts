@@ -1,0 +1,1 @@
+export { partnerService } from './partnerService';

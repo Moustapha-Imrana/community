@@ -2,6 +2,8 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 
+from .models import MembershipRequest
+
 User = get_user_model()
 
 admin.site.site_header = "La Cellule Administration"
@@ -52,3 +54,21 @@ class CustomUserAdmin(UserAdmin):
           {"fields": ("email", "first_name", "last_name", "title", "city")},
       ),
   )
+
+
+@admin.register(MembershipRequest)
+class MembershipRequestAdmin(admin.ModelAdmin):
+  list_display = (
+      "first_name",
+      "last_name",
+      "email",
+      "city",
+      "status",
+      "created_at",
+  )
+  list_filter = ("status", "city")
+  search_fields = ("first_name", "last_name", "email")
+  ordering = ("-created_at",)
+  list_editable = ("status",)
+  list_per_page = 50
+  readonly_fields = ("created_at", "updated_at")

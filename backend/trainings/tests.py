@@ -44,10 +44,10 @@ class TrainingCatalogApiTests(APITestCase):
         response = self.client.get(reverse("training-resource-list"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["id"], self.resource.pk)
-        self.assertEqual(response.data[0]["durationMinutes"], 25)
-        self.assertNotIn("contentMarkdown", response.data[0])
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["id"], self.resource.pk)
+        self.assertEqual(response.data["results"][0]["durationMinutes"], 25)
+        self.assertNotIn("contentMarkdown", response.data["results"][0])
 
     def test_resource_detail_returns_markdown_for_published_resource(self):
         response = self.client.get(
@@ -75,5 +75,8 @@ class TrainingCatalogApiTests(APITestCase):
         response = self.client.get(reverse("training-path-list"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual([step["step"] for step in response.data], [1, 2])
-        self.assertEqual(response.data[0]["desc"], self.step.description)
+        self.assertEqual(
+            [step["step"] for step in response.data["results"]],
+            [1, 2],
+        )
+        self.assertEqual(response.data["results"][0]["desc"], self.step.description)

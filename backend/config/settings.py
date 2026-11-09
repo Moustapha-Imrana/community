@@ -15,6 +15,7 @@ from pathlib import Path
 import os
 
 from django.core.exceptions import ImproperlyConfigured
+import dj_database_url
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -25,12 +26,83 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
 
 
+def _environment_list(name, default=''):
+    return [
+        value.strip()
+        for value in os.environ.get(name, default).split(',')
+        if value.strip()
+    ]
+
+
+def _cache_configuration(redis_url, cache_backend, debug):
+    if redis_url:
+        return {
+            'default': {
+                'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+                'LOCATION': redis_url,
+            }
+        }
+
+    backend = cache_backend or ('locmem' if debug else 'database')
+    if backend == 'database':
+        return {
+            'default': {
+                'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+                'LOCATION': 'django_cache',
+            }
+        }
+    if backend == 'locmem' and debug:
+        return {
+            'default': {
+                'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+                'LOCATION': 'community-throttles',
+            }
+        }
+    raise ImproperlyConfigured(
+        'CACHE_BACKEND doit être "database" ou, en développement, "locmem"; '
+        'définissez REDIS_URL pour utiliser Redis.'
+    )
+
+
+def _security_configuration(debug, environ):
+    def enabled(name, default):
+        return str(environ.get(name, default)).lower() in {'true', '1', 'yes'}
+
+    return {
+        'SECURE_SSL_REDIRECT': enabled('DJANGO_SECURE_SSL_REDIRECT', not debug),
+        'SECURE_HSTS_SECONDS': int(
+            environ.get('DJANGO_SECURE_HSTS_SECONDS', 0 if debug else 31536000)
+        ),
+        'SECURE_HSTS_INCLUDE_SUBDOMAINS': enabled(
+            'DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', not debug
+        ),
+        'SECURE_HSTS_PRELOAD': enabled('DJANGO_SECURE_HSTS_PRELOAD', not debug),
+        'SESSION_COOKIE_SECURE': enabled('DJANGO_SESSION_COOKIE_SECURE', not debug),
+        'CSRF_COOKIE_SECURE': enabled('DJANGO_CSRF_COOKIE_SECURE', not debug),
+        'SECURE_PROXY_SSL_HEADER': (
+            ('HTTP_X_FORWARDED_PROTO', 'https')
+            if enabled('DJANGO_TRUST_X_FORWARDED_PROTO', not debug)
+            else None
+        ),
+    }
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: don't run with debug turned on in production!
 # Désactivé par défaut : en local, mettez DJANGO_DEBUG=True dans le fichier .env.
 DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() in {'true', '1', 'yes'}
+_SECURITY_SETTINGS = _security_configuration(DEBUG, os.environ)
+SECURE_SSL_REDIRECT = _SECURITY_SETTINGS['SECURE_SSL_REDIRECT']
+SECURE_HSTS_SECONDS = _SECURITY_SETTINGS['SECURE_HSTS_SECONDS']
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _SECURITY_SETTINGS[
+    'SECURE_HSTS_INCLUDE_SUBDOMAINS'
+]
+SECURE_HSTS_PRELOAD = _SECURITY_SETTINGS['SECURE_HSTS_PRELOAD']
+SESSION_COOKIE_SECURE = _SECURITY_SETTINGS['SESSION_COOKIE_SECURE']
+CSRF_COOKIE_SECURE = _SECURITY_SETTINGS['CSRF_COOKIE_SECURE']
+SECURE_PROXY_SSL_HEADER = _SECURITY_SETTINGS['SECURE_PROXY_SSL_HEADER']
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ.get(
@@ -43,14 +115,10 @@ if not SECRET_KEY:
         "(en local, ajoutez DJANGO_DEBUG=True dans le fichier .env)."
     )
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.environ.get(
-        'DJANGO_ALLOWED_HOSTS',
-        'localhost,127.0.0.1',
-    ).split(',')
-    if host.strip()
-]
+ALLOWED_HOSTS = _environment_list(
+    'DJANGO_ALLOWED_HOSTS',
+    'localhost,127.0.0.1',
+)
 
 
 # Application definition
@@ -76,9 +144,35 @@ INSTALLED_APPS = [
 
     'rest_framework',
     'drf_yasg',
+    'rest_framework_simplejwt.token_blacklist',
 
     'corsheaders',
 ]
+
+USE_S3_STORAGE = os.environ.get('USE_S3_STORAGE', 'False').lower() in {
+    'true',
+    '1',
+    'yes',
+}
+if USE_S3_STORAGE:
+    AWS_STORAGE_BUCKET_NAME = os.environ.get('AWS_STORAGE_BUCKET_NAME')
+    if not AWS_STORAGE_BUCKET_NAME:
+        raise ImproperlyConfigured(
+            'AWS_STORAGE_BUCKET_NAME doit être défini si USE_S3_STORAGE est activé.'
+        )
+    AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME') or None
+    AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID') or None
+    AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY') or None
+    AWS_S3_ENDPOINT_URL = os.environ.get('AWS_S3_ENDPOINT_URL') or None
+    AWS_DEFAULT_ACL = None
+    AWS_S3_FILE_OVERWRITE = False
+    INSTALLED_APPS.append('storages')
+    STORAGES = {
+        'default': {'BACKEND': 'storages.backends.s3.S3Storage'},
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        },
+    }
 
 AUTH_USER_MODEL = 'accounts.User'
 
@@ -117,13 +211,25 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Django REST Framework
 
 REST_FRAMEWORK = {
+    'NUM_PROXIES': int(
+        os.environ.get(
+            'REST_FRAMEWORK_NUM_PROXIES',
+            '0' if DEBUG else '1',
+        )
+    ),
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
+    'DEFAULT_PAGINATION_CLASS': 'api.pagination.BoundedPageNumberPagination',
+    'PAGE_SIZE': 25,
     'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
         'rest_framework.throttling.ScopedRateThrottle',
     ],
     'DEFAULT_THROTTLE_RATES': {
+        'anon': '100/day',
+        'user': '1000/day',
         'login': '5/min',
         'register': '10/hour',
         'password': '5/hour',
@@ -132,22 +238,26 @@ REST_FRAMEWORK = {
         'password_reset': '5/hour',
         'talent_contact': '5/hour',
         'partner_proposal': '5/hour',
+        'membership_request': '5/hour',
     },
     'DEFAULT_RENDERER_CLASSES': [
         'api.renderers.StandardJSONRenderer',
     ],
+    'EXCEPTION_HANDLER': 'api.exceptions.standard_exception_handler',
 }
+
+CACHES = _cache_configuration(
+    os.environ.get('REDIS_URL', '').strip(),
+    os.environ.get('CACHE_BACKEND', '').strip().lower() or None,
+    DEBUG,
+)
 
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'AUTH_HEADER_TYPES': ('Bearer',),
-    # Pour révoquer les refresh tokens à la déconnexion :
-    #  1. ajouter 'rest_framework_simplejwt.token_blacklist' à INSTALLED_APPS
-    #  2. lancer `python manage.py migrate`
-    #  3. décommenter les deux lignes suivantes
-    # 'ROTATE_REFRESH_TOKENS': True,
-    # 'BLACKLIST_AFTER_ROTATION': True,
+    'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
 }
 
 SWAGGER_SETTINGS = {
@@ -176,12 +286,23 @@ GOOGLE_CLIENT_ID = os.environ.get('GOOGLE_CLIENT_ID', '')
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.environ.get('DATABASE_PATH', BASE_DIR / 'db.sqlite3'),
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+if DATABASE_URL:
+    DATABASES = {
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=600,
+            ssl_require=os.environ.get('DATABASE_SSL_REQUIRE', 'False').lower()
+            in {'true', '1', 'yes'},
+        )
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': os.environ.get('DATABASE_PATH', BASE_DIR / 'db.sqlite3'),
+        }
+    }
 
 
 # Password validation
@@ -237,7 +358,36 @@ RESEND_FROM_EMAIL = "La Cellule <onboarding@resend.dev>"  # doit être un domain
 # CORS : origines autorisées à appeler l'API depuis le navigateur.
 # CORS_ALLOW_CREDENTIALS est inutile ici : l'authentification passe par
 # l'en-tête Authorization (JWT), pas par des cookies.
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
+CORS_ALLOWED_ORIGINS = _environment_list(
+    'CORS_ALLOWED_ORIGINS',
+    'http://localhost:3000,http://127.0.0.1:3000',
+)
+CSRF_TRUSTED_ORIGINS = _environment_list('CSRF_TRUSTED_ORIGINS')
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'json': {
+            '()': 'pythonjsonlogger.json.JsonFormatter',
+            'fmt': '%(asctime)s %(levelname)s %(name)s %(message)s',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'json',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO').upper(),
+            'propagate': False,
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO').upper(),
+    },
+}

@@ -44,7 +44,41 @@ class ForumApiTests(APITestCase):
 
         list_response = self.client.get(self.questions_url)
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_response.data), 1)
+        self.assertEqual(len(list_response.data["results"]), 1)
+
+    def test_question_list_loads_vote_state_without_per_question_queries(self):
+        for index in range(3):
+            ForumQuestion.objects.create(
+                author=self.author,
+                title=f"Question {index}",
+                content="Contenu",
+            )
+        self.client.force_authenticate(user=self.author)
+
+        with self.assertNumQueries(2):
+            response = self.client.get(self.questions_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["results"]), 3)
+
+    def test_question_list_exposes_next_page_when_results_exceed_page_size(self):
+        for index in range(26):
+            ForumQuestion.objects.create(
+                author=self.author,
+                title=f"Question paginée {index}",
+                content="Contenu",
+            )
+        self.client.force_authenticate(user=self.author)
+
+        first_page = self.client.get(self.questions_url)
+        second_page = self.client.get(self.questions_url, {"page": 2})
+
+        self.assertEqual(first_page.status_code, status.HTTP_200_OK)
+        self.assertEqual(first_page.data["count"], 26)
+        self.assertEqual(len(first_page.data["results"]), 25)
+        self.assertIsNotNone(first_page.data["next"])
+        self.assertEqual(second_page.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(second_page.data["results"]), 1)
 
     def test_anonymous_users_cannot_read_or_create_questions(self):
         self.assertEqual(self.client.get(self.questions_url).status_code, status.HTTP_401_UNAUTHORIZED)
@@ -98,8 +132,8 @@ class ForumApiTests(APITestCase):
 
         list_response = self.client.get(url)
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(list_response.data), 1)
-        self.assertIsNone(list_response.data[0]["parent"])
+        self.assertEqual(len(list_response.data["results"]), 1)
+        self.assertIsNone(list_response.data["results"][0]["parent"])
 
     def test_user_can_reply_to_an_answer_and_answers_are_newest_first(self):
         question = ForumQuestion.objects.create(
@@ -133,7 +167,7 @@ class ForumApiTests(APITestCase):
 
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertEqual(
-            [answer["id"] for answer in list_response.data],
+            [answer["id"] for answer in list_response.data["results"]],
             [str(second_answer.pk), reply_response.data["id"], str(first_answer.pk)],
         )
 

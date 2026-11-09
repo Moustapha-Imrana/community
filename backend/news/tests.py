@@ -33,10 +33,10 @@ class NewsArticleApiTests(APITestCase):
         response = self.client.get(reverse("news-list"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(len(response.data), 1)
-        self.assertEqual(response.data[0]["slug"], self.published_article.slug)
-        self.assertEqual(response.data[0]["readTime"], "3 min")
-        self.assertNotIn("content", response.data[0])
+        self.assertEqual(len(response.data["results"]), 1)
+        self.assertEqual(response.data["results"][0]["slug"], self.published_article.slug)
+        self.assertEqual(response.data["results"][0]["readTime"], "3 min")
+        self.assertNotIn("content", response.data["results"][0])
 
     def test_published_article_detail_contains_full_content(self):
         response = self.client.get(

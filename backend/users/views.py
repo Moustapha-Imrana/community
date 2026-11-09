@@ -14,8 +14,6 @@ from rest_framework_simplejwt.tokens import RefreshToken  # noqa: F401  (conserv
 from .models import PasswordResetOTP
 from .serializers import (
     ChangePasswordSerializer,
-    GithubLoginSerializer,
-    GoogleLoginSerializer,
     LoginSerializer,
     RegisterSerializer,
     RequestPasswordResetSerializer,
@@ -106,32 +104,6 @@ class LoginView(generics.GenericAPIView):
         )
 
 
-class GoogleLoginView(generics.GenericAPIView):
-    """Connexion / Inscription via Google.
-
-    ATTENTION : vue factice, non utilisée. La vraie connexion Google est dans
-    accounts/google_auth.py (c'est elle que urls.py importe).
-    """
-    serializer_class = GoogleLoginSerializer
-    permission_classes = [permissions.AllowAny]
-
-    def post(self, request):
-        return Response({"message": "Endpoint Google"}, status=status.HTTP_200_OK)
-
-
-class GithubLoginView(generics.GenericAPIView):
-    """Connexion / Inscription via GitHub.
-
-    ATTENTION : vue factice, non utilisée. La vraie connexion GitHub est dans
-    accounts/github_auth.py (c'est elle que urls.py importe).
-    """
-    serializer_class = GithubLoginSerializer
-    permission_classes = [permissions.AllowAny]
-
-    def post(self, request):
-        return Response({"message": "Endpoint GitHub"}, status=status.HTTP_200_OK)
-
-
 class LogoutView(APIView):
     """
     Déconnexion : révoque le refresh token envoyé dans le corps ({"refresh": "..."}).
@@ -142,7 +114,11 @@ class LogoutView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        blacklist_refresh(request.data.get("refresh"), request.user)
+        if not blacklist_refresh(request.data.get("refresh"), request.user):
+            return Response(
+                {"error": "Jeton de renouvellement invalide."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         return Response(
             {"message": "Déconnexion réussie."}, status=status.HTTP_200_OK
         )
@@ -166,7 +142,10 @@ class TalentDirectoryView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return User.objects.filter(is_active=True).order_by("first_name", "last_name")
+        return User.objects.filter(
+            is_active=True,
+            talent_directory_consent=True,
+        ).order_by("first_name", "last_name", "pk")
 
 
 class TalentContactView(APIView):
