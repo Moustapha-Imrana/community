@@ -1,25 +1,25 @@
 import React, { lazy, Suspense, useCallback } from 'react';
 import { useLocation, Outlet } from 'react-router-dom';
-import { Toast } from '../components/common/Toast';
-import { useApp } from '../context/AppContext';
+import { Toast } from '../shared/components/Toast';
+import { useApp } from './providers/AppContext';
 
 const Sidebar = lazy(() =>
-  import('../components/layout/Sidebar').then(({ Sidebar }) => ({
+  import('./layout/Sidebar').then(({ Sidebar }) => ({
     default: Sidebar,
   }))
 );
 const Topbar = lazy(() =>
-  import('../components/layout/Topbar').then(({ Topbar }) => ({
+  import('./layout/Topbar').then(({ Topbar }) => ({
     default: Topbar,
   }))
 );
 const SearchModal = lazy(() =>
-  import('../components/modals/SearchModal').then(({ SearchModal }) => ({
+  import('./modals/SearchModal').then(({ SearchModal }) => ({
     default: SearchModal,
   }))
 );
 const CertificateModal = lazy(() =>
-  import('../components/modals/CertificateModal').then(({ CertificateModal }) => ({
+  import('../features/events/CertificateModal').then(({ CertificateModal }) => ({
     default: CertificateModal,
   }))
 );

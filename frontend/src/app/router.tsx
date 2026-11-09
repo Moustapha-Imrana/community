@@ -1,113 +1,112 @@
 import React, { lazy, Suspense } from 'react';
 import { createBrowserRouter } from 'react-router-dom';
 import { AppShell } from './AppShell';
-import { ProtectedRoute } from './ProtectedRoute';
-import { AppProvider } from '../context/AppContext';
-import { AuthProvider } from '../context/AuthContext';
-import { ToastProvider } from '../context/ToastContext';
-import { UiProvider } from '../context/UiContext';
-import { ErrorBoundary } from '../components/common/ErrorBoundary';
-import { LandingView } from '../components/views/LandingView';
-import { LoginView } from '../components/views/LoginView';
-import { RegisterView } from '../components/views/RegisterView';
+import { AppProvider } from './providers/AppContext';
+import { ToastProvider } from '../shared/context/ToastContext';
+import { ErrorBoundary } from '../shared/components/ErrorBoundary';
+import { LandingView } from '../features/home/LandingView';
+import { LoginView } from '../features/auth/LoginView';
+import { RegisterView } from '../features/auth/RegisterView';
+import { AuthProvider, ProtectedRoute } from '../features/auth';
+import { UiProvider } from './providers/UiContext';
 
 const AboutView = lazy(() =>
-  import('../components/views/AboutView').then(({ AboutView }) => ({
+  import('../features/static/AboutView').then(({ AboutView }) => ({
     default: AboutView,
   }))
 );
 const GithubCallbackView = lazy(() =>
-  import('../components/views/GithubCallbackView').then(({ GithubCallbackView }) => ({
+  import('../features/auth/GithubCallbackView').then(({ GithubCallbackView }) => ({
     default: GithubCallbackView,
   }))
 );
 const ChallengeView = lazy(() =>
-  import('../components/views/ChallengeView').then(({ ChallengeView }) => ({
+  import('../features/static/ChallengeView').then(({ ChallengeView }) => ({
     default: ChallengeView,
   }))
 );
 const GalleryView = lazy(() =>
-  import('../components/views/GalleryView').then(({ GalleryView }) => ({
+  import('../features/static/GalleryView').then(({ GalleryView }) => ({
     default: GalleryView,
   }))
 );
 const MessagesView = lazy(() =>
-  import('../components/views/MessagesView').then(({ MessagesView }) => ({
+  import('../features/static/MessagesView').then(({ MessagesView }) => ({
     default: MessagesView,
   }))
 );
 const JoinView = lazy(() =>
-  import('../components/views/JoinView').then(({ JoinView }) => ({
+  import('../features/members/JoinView').then(({ JoinView }) => ({
     default: JoinView,
   }))
 );
 const PolesView = lazy(() =>
-  import('../components/views/PolesView').then(({ PolesView }) => ({
+  import('../features/static/PolesView').then(({ PolesView }) => ({
     default: PolesView,
   }))
 );
 const HomeView = lazy(() =>
-  import('../components/views/HomeView').then(({ HomeView }) => ({
+  import('../features/home/HomeView').then(({ HomeView }) => ({
     default: HomeView,
   }))
 );
 const ContactView = lazy(() =>
-  import('../components/views/ContactView').then(({ ContactView }) => ({
+  import('../features/static/ContactView').then(({ ContactView }) => ({
     default: ContactView,
   }))
 );
 const DataSimulatorView = lazy(() =>
-  import('../components/views/DataSimulatorView').then(({ DataSimulatorView }) => ({
+  import('../features/static/DataSimulatorView').then(({ DataSimulatorView }) => ({
     default: DataSimulatorView,
   }))
 );
 const EventsView = lazy(() =>
-  import('../components/views/EventsView').then(({ EventsView }) => ({
+  import('../features/events/EventsView').then(({ EventsView }) => ({
     default: EventsView,
   }))
 );
 const ForumView = lazy(() =>
-  import('../components/views/ForumView').then(({ ForumView }) => ({
+  import('../features/forum/ForumView').then(({ ForumView }) => ({
     default: ForumView,
   }))
 );
 const MemberSpaceView = lazy(() =>
-  import('../components/views/MemberSpaceView').then(({ MemberSpaceView }) => ({
+  import('../features/members/MemberSpaceView').then(({ MemberSpaceView }) => ({
     default: MemberSpaceView,
   }))
 );
 const NewsView = lazy(() =>
-  import('../components/views/NewsView').then(({ NewsView }) => ({
+  import('../features/news/NewsView').then(({ NewsView }) => ({
     default: NewsView,
   }))
 );
 const PartnersView = lazy(() =>
-  import('../components/views/PartnersView').then(({ PartnersView }) => ({
+  import('../features/partners/PartnersView').then(({ PartnersView }) => ({
     default: PartnersView,
   }))
 );
 const PollView = lazy(() =>
-  import('../components/views/PollView').then(({ PollView }) => ({
+  import('../features/polls/PollView').then(({ PollView }) => ({
     default: PollView,
   }))
 );
 const ProjectsView = lazy(() =>
-  import('../components/views/ProjectsView').then(({ ProjectsView }) => ({
+  import('../features/projects/ProjectsView').then(({ ProjectsView }) => ({
     default: ProjectsView,
   }))
 );
 const TalentsView = lazy(() =>
-  import('../components/views/TalentsView').then(({ TalentsView }) => ({
+  import('../features/members/TalentsView').then(({ TalentsView }) => ({
     default: TalentsView,
   }))
 );
 const TrainingsView = lazy(() =>
-  import('../components/views/TrainingsView').then(({ TrainingsView }) => ({
+  import('../features/trainings/TrainingsView').then(({ TrainingsView }) => ({
     default: TrainingsView,
   }))
 );
 const NotFoundView = lazy(() =>
-  import('../components/views/NotFoundView').then(({ NotFoundView }) => ({
+  import('../app/NotFoundView').then(({ NotFoundView }) => ({
     default: NotFoundView,
   }))
 );
