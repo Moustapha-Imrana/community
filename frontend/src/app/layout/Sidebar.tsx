@@ -1,23 +1,32 @@
 import React, { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Briefcase,
   CalendarDays,
   ChevronsLeft,
   ChevronsRight,
   Code2,
+  Flag,
   GraduationCap,
   Handshake,
+  HeartHandshake,
   Home,
   Images,
   Info,
+  Layers,
+  LibraryBig,
   LifeBuoy,
   LogIn,
+  Medal,
   Menu,
   MessageCircle,
   MessageSquare,
   Network,
   Newspaper,
+  Search,
+  ShieldCheck,
   Trophy,
+  UserCheck,
   UserPlus,
   Users,
   Vote,
@@ -32,6 +41,8 @@ import { BrandLogo } from '../../shared/components/BrandLogo';
 /* Types                                                               */
 /* ------------------------------------------------------------------ */
 
+export type UserRole = 'member' | 'moderator' | 'admin';
+
 interface SidebarProps {
   isOpen: boolean;
   onOpen: () => void;
@@ -40,6 +51,12 @@ interface SidebarProps {
   showFloatingTrigger?: boolean;
   /** Compteurs de notifications par id de page, ex. { forum: 3, events: 1 }. 0 ou absent = pas de pastille. */
   badges?: Record<string, number>;
+  /** Rôle de l'utilisateur connecté. Par défaut : 'member'. */
+  role?: UserRole;
+  /** Fonctionnalités activées (surcharge DEFAULT_FEATURES), ex. { mentoring: true }. */
+  features?: Record<string, boolean>;
+  /** Ouvre la palette de recherche globale (Ctrl/⌘ + K). Sans cette prop, la recherche est masquée. */
+  onOpenSearch?: () => void;
 }
 
 type BadgeColor = 'emerald' | 'blue' | 'amber';
@@ -50,16 +67,32 @@ interface NavEntry {
   icon: LucideIcon;
   badge?: string;
   badgeColor?: BadgeColor;
+  /** Rôles autorisés. Absent = tous les membres connectés. */
+  roles?: UserRole[];
+  /** Fonctionnalité requise. Absent = toujours visible. */
+  flag?: string;
 }
 
 interface NavSection {
   label: string;
   items: NavEntry[];
+  roles?: UserRole[];
 }
 
 /* ------------------------------------------------------------------ */
 /* Données statiques                                                   */
 /* ------------------------------------------------------------------ */
+
+const STAFF: UserRole[] = ['moderator', 'admin'];
+
+/** Active/désactive une fonctionnalité sans toucher au JSX. */
+const DEFAULT_FEATURES: Record<string, boolean> = {
+  jobs: true,
+  resources: true,
+  groups: true,
+  leaderboard: true,
+  mentoring: false
+};
 
 const authenticatedNavigation: NavSection[] = [
   {
@@ -73,7 +106,16 @@ const authenticatedNavigation: NavSection[] = [
       { id: 'talents', label: 'Talents', icon: Users },
       { id: 'poll', label: 'Sondage', icon: Vote },
       { id: 'messages', label: 'Messages', icon: MessageCircle },
-      { id: 'gallery', label: 'Galerie', icon: Images },
+      { id: 'gallery', label: 'Galerie', icon: Images }
+    ]
+  },
+  {
+    label: 'Évoluer',
+    items: [
+      { id: 'jobs', label: 'Opportunités', icon: Briefcase, flag: 'jobs', badge: 'Nouveau', badgeColor: 'blue' },
+      { id: 'mentoring', label: 'Mentorat', icon: HeartHandshake, flag: 'mentoring', badge: 'Nouveau', badgeColor: 'blue' },
+      { id: 'resources', label: 'Ressources', icon: LibraryBig, flag: 'resources' },
+      { id: 'leaderboard', label: 'Classement', icon: Medal, flag: 'leaderboard' }
     ]
   },
   {
@@ -83,8 +125,18 @@ const authenticatedNavigation: NavSection[] = [
   {
     label: 'Communauté',
     items: [
+      { id: 'groups', label: 'Groupes', icon: Layers, flag: 'groups' },
       { id: 'partners', label: 'Partenaires', icon: Handshake },
       { id: 'news', label: 'Actualités', icon: Newspaper }
+    ]
+  },
+  {
+    label: 'Gestion',
+    roles: STAFF,
+    items: [
+      { id: 'moderation', label: 'Signalements', icon: Flag, roles: STAFF },
+      { id: 'members-admin', label: 'Validation des membres', icon: UserCheck, roles: STAFF },
+      { id: 'admin', label: 'Administration', icon: ShieldCheck, roles: ['admin'] }
     ]
   }
 ];
@@ -101,6 +153,9 @@ const visitorNavigation: NavSection[] = [
   }
 ];
 
+/** Pages dont les sous-routes (/forum/123, /groups/web…) doivent garder l'entrée active. */
+const NESTED_ROUTES = new Set(['forum', 'groups', 'jobs', 'resources']);
+
 const badgeStyles: Record<BadgeColor, string> = {
   emerald: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   blue: 'bg-blue-50 text-blue-700 ring-blue-200',
@@ -115,6 +170,23 @@ const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500';
 
 const scrollTop = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+
+/** Filtre la navigation selon l'authentification, le rôle et les fonctionnalités actives. */
+function buildNavigation(
+  isAuthenticated: boolean,
+  role: UserRole,
+  features: Record<string, boolean>
+): NavSection[] {
+  if (!isAuthenticated) return visitorNavigation;
+
+  const allowed = (entry: { roles?: UserRole[]; flag?: string }) =>
+    (!entry.roles || entry.roles.includes(role)) && (!entry.flag || features[entry.flag] === true);
+
+  return authenticatedNavigation
+    .filter((section) => !section.roles || section.roles.includes(role))
+    .map((section) => ({ ...section, items: section.items.filter(allowed) }))
+    .filter((section) => section.items.length > 0);
+}
 
 /* ------------------------------------------------------------------ */
 /* Hooks                                                               */
@@ -151,6 +223,23 @@ function useMediaQuery(query: string) {
     () => window.matchMedia(query).matches,
     () => false
   );
+}
+
+/** Raccourci global Ctrl/⌘ + K pour ouvrir la recherche. */
+function useSearchShortcut(onOpenSearch: (() => void) | undefined, enabled: boolean) {
+  useEffect(() => {
+    if (!onOpenSearch || !enabled) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        onOpenSearch();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onOpenSearch, enabled]);
 }
 
 /**
@@ -213,7 +302,7 @@ const NavItem = memo<NavItemProps>(({ item, rail, count, onSelect }) => {
   return (
     <NavLink
       to={pathForTab(item.id)}
-      end={item.id !== 'forum'}
+      end={!NESTED_ROUTES.has(item.id)}
       onClick={onSelect}
       title={item.label}
       className={({ isActive }) =>
@@ -317,6 +406,36 @@ NavGroup.displayName = 'NavGroup';
 /* Blocs d'interface                                                   */
 /* ------------------------------------------------------------------ */
 
+interface SearchButtonProps {
+  rail: boolean;
+  onClick: () => void;
+}
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform);
+
+const SearchButton = memo<SearchButtonProps>(({ rail, onClick }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    title="Rechercher (Ctrl+K)"
+    aria-label="Rechercher"
+    aria-keyshortcuts="Control+K Meta+K"
+    className={`flex w-full items-center rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-500 transition-colors hover:border-slate-300 hover:bg-white hover:text-slate-800 ${focusRing} ${rail ? 'h-10 justify-center' : 'h-9 gap-2 px-3'
+      }`}
+  >
+    <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+    {!rail && (
+      <>
+        <span className="flex-1 truncate text-left">Rechercher…</span>
+        <kbd className="hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-400 lg:inline">
+          {isMac ? '⌘K' : 'Ctrl K'}
+        </kbd>
+      </>
+    )}
+  </button>
+));
+SearchButton.displayName = 'SearchButton';
+
 interface VisitorActionsProps {
   onSelect: () => void;
 }
@@ -363,7 +482,16 @@ VisitorActions.displayName = 'VisitorActions';
 /* Sidebar                                                             */
 /* ------------------------------------------------------------------ */
 
-export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showFloatingTrigger, badges }) => {
+export const Sidebar: React.FC<SidebarProps> = ({
+  isOpen,
+  onOpen,
+  onClose,
+  showFloatingTrigger,
+  badges,
+  role = 'member',
+  features,
+  onOpenSearch
+}) => {
   const { isAuthenticated, notifications } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
@@ -372,6 +500,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
 
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
   const [collapsed, setCollapsed] = usePersistedCollapsed();
+
   const notificationBadges = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const notification of notifications) {
@@ -386,6 +515,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
   const rail = collapsed && isDesktop && isAuthenticated;
 
   useDrawerBehavior(isOpen, onClose, closeButtonRef);
+  useSearchShortcut(onOpenSearch, isAuthenticated);
 
   const navigateTo = useCallback(
     (tabId: string) => {
@@ -400,14 +530,23 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
     scrollTop();
   }, [onClose]);
 
+  const openSearch = useCallback(() => {
+    onClose();
+    onOpenSearch?.();
+  }, [onClose, onOpenSearch]);
+
   const toggleCollapsed = useCallback(() => setCollapsed((value) => !value), [setCollapsed]);
 
-  const navigation = useMemo<NavSection[]>(
-    () => (isAuthenticated ? authenticatedNavigation : visitorNavigation),
-    [isAuthenticated]
+  const featuresKey = JSON.stringify(features ?? null);
+  const navigation = useMemo(
+    () => buildNavigation(isAuthenticated, role, { ...DEFAULT_FEATURES, ...features }),
+    // featuresKey évite de recalculer si l'appelant recrée l'objet à chaque rendu
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isAuthenticated, role, featuresKey]
   );
 
   const displayFloatingTrigger = showFloatingTrigger ?? !isAuthenticated;
+  const showSearch = isAuthenticated && Boolean(onOpenSearch);
 
   return (
     <>
@@ -445,7 +584,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
             onClick={() => navigateTo(isAuthenticated ? 'home' : 'landing')}
             className={`group flex min-w-0 items-center gap-2.5 rounded-xl text-left ${focusRing}`}
             title={isAuthenticated ? 'Aller au tableau de bord' : 'Aller à l’accueil'}
-            aria-label="Aller au tableau de bord"
+            aria-label={isAuthenticated ? 'Aller au tableau de bord' : 'Aller à l’accueil'}
           >
             <BrandLogo markOnly={rail} />
           </button>
@@ -460,6 +599,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onOpen, onClose, showF
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {showSearch && (
+          <div className={`shrink-0 pt-3 ${rail ? 'px-2' : 'px-3'}`}>
+            <SearchButton rail={rail} onClick={openSearch} />
+          </div>
+        )}
 
         {/* Navigation : occupe l'espace restant et défile seule */}
         <nav
