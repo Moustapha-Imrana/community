@@ -15,9 +15,9 @@ interface ApiEnvelope<T> {
   data: T;
 }
 
-// Si VITE_API_URL contient déjà "/api/v1", remplacer le chemin par "/board/".
-const API_URL = import.meta.env.VITE_API_URL ?? '';
-const BOARD_ENDPOINT = `${API_URL}/api/v1/board/`;
+// VITE_API_URL contient déjà le préfixe "/api/v1" (ex. http://localhost:8000/api/v1).
+const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+const BOARD_ENDPOINT = `${API_URL}/board/`;
 
 let cache: BoardMember[] | null = null;
 

@@ -163,7 +163,13 @@ export const AboutView: React.FC = () => {
           </p>
         )}
 
-        {!loading && !error && (
+        {!loading && !error && members.length === 0 && (
+          <p className="text-center text-sm text-slate-500">
+            Le bureau sera présenté prochainement.
+          </p>
+        )}
+
+        {!loading && !error && members.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {members.map((member) => (
               <div
