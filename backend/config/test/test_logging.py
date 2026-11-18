@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.test import SimpleTestCase
 
-from .settings import _cache_configuration, _security_configuration
+from ..settings import _cache_configuration, _security_configuration
 
 
 class ApiLoggingConfigurationTests(SimpleTestCase):

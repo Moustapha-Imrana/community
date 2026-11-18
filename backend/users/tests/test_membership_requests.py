@@ -5,7 +5,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.test import APITestCase
 from unittest.mock import patch
 
-from .models import MembershipRequest
+from ..models import MembershipRequest
 
 
 class MembershipRequestTests(APITestCase):

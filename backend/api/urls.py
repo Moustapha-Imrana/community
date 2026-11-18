@@ -8,6 +8,7 @@ from users.github_auth import GithubLoginView
 from users.google_auth import GoogleLoginView
 from users.membership_views import MembershipRequestCreateView
 from users.views import (
+    BoardMemberListView,
     ChangePasswordView,
     LoginView,
     LogoutView,
@@ -68,6 +69,9 @@ schema_view = get_schema_view(
 )
 
 urlpatterns = [
+    # --- Association (public) ---
+    path("board/", BoardMemberListView.as_view(), name="board-list"),
+
     # --- Notifications ---
     path("notifications/", NotificationListView.as_view(), name="notification-list"),
     path(

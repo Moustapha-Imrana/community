@@ -2,7 +2,7 @@ from django.test import TestCase
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIRequestFactory
 
-from .exceptions import standard_exception_handler
+from ..exceptions import standard_exception_handler
 
 
 class StandardExceptionHandlerTests(TestCase):

@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIRequestFactory
 
-from .permissions import IsOwnerOrReadOnly
+from ..permissions import IsOwnerOrReadOnly
 from events.models import CommunityEvent, EventRegistration
 from forums.models import ForumAnswer, ForumQuestion, ForumQuestionVote
 from news.models import NewsArticle

@@ -10,7 +10,7 @@ from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APITestCase
 
-from .serializers import UserSerializer
+from ..serializers import UserSerializer
 
 
 class AvatarContentValidationTests(APITestCase):

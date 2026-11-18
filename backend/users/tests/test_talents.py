@@ -1,0 +1,177 @@
+from django.contrib.auth import get_user_model
+from django.test import override_settings
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.test import APITestCase
+from unittest.mock import patch
+
+
+class TalentDirectoryTests(APITestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username="member",
+            email="member@example.com",
+            first_name="Aminata",
+            last_name="Issa",
+            phone="+22700000000",
+            city="Niamey",
+            bio="Développeuse",
+            skills="Python, Django",
+            talent_directory_consent=True,
+        )
+        self.url = reverse("api_talent_directory")
+
+    def test_authenticated_user_can_list_public_profiles_without_private_fields(self):
+        self.client.force_authenticate(user=self.user)
+
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        profiles = response.data["results"]
+        self.assertEqual(len(profiles), 1)
+        self.assertEqual(profiles[0]["id"], str(self.user.id))
+        self.assertEqual(profiles[0]["first_name"], "Aminata")
+        self.assertEqual(profiles[0]["skills"], "Python, Django")
+        self.assertNotIn("email", profiles[0])
+        self.assertNotIn("phone", profiles[0])
+
+    def test_anonymous_user_cannot_list_profiles(self):
+        response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_directory_only_returns_profiles_with_persisted_consent(self):
+        other_user = get_user_model().objects.create_user(
+            username="other-member",
+            email="other-member@example.com",
+            first_name="Moussa",
+            last_name="Ali",
+        )
+        self.client.force_authenticate(user=self.user)
+
+        consent_response = self.client.patch(
+            reverse("api_profile"),
+            {"talent_directory_consent": True},
+            format="json",
+        )
+        directory_response = self.client.get(self.url)
+
+        self.assertEqual(consent_response.status_code, status.HTTP_200_OK)
+        self.assertTrue(consent_response.data["talent_directory_consent"])
+        self.assertEqual(directory_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            [profile["id"] for profile in directory_response.data["results"]],
+            [str(self.user.id)],
+        )
+        self.assertNotIn(
+            str(other_user.id),
+            [profile["id"] for profile in directory_response.data["results"]],
+        )
+
+    def test_revoking_consent_removes_profile_from_directory(self):
+        self.client.force_authenticate(user=self.user)
+        self.client.patch(
+            reverse("api_profile"),
+            {"talent_directory_consent": True},
+            format="json",
+        )
+
+        response = self.client.patch(
+            reverse("api_profile"),
+            {"talent_directory_consent": False},
+            format="json",
+        )
+        directory_response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertFalse(response.data["talent_directory_consent"])
+        self.assertEqual(directory_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(directory_response.data["results"], [])
+
+    def test_directory_exposes_next_page_for_consented_profiles(self):
+        user_model = get_user_model()
+        for index in range(25):
+            user_model.objects.create_user(
+                username=f"directory-member-{index}",
+                email=f"directory-member-{index}@example.com",
+                first_name=f"Member {index:02}",
+                talent_directory_consent=True,
+            )
+        user_model.objects.create_user(
+            username="directory-no-consent",
+            email="directory-no-consent@example.com",
+            first_name="Hidden member",
+            talent_directory_consent=False,
+        )
+        self.client.force_authenticate(user=self.user)
+
+        first_page = self.client.get(self.url)
+        second_page = self.client.get(self.url, {"page": 2})
+
+        self.assertEqual(first_page.status_code, status.HTTP_200_OK)
+        self.assertEqual(first_page.data["count"], 26)
+        self.assertEqual(len(first_page.data["results"]), 25)
+        self.assertIsNotNone(first_page.data["next"])
+        self.assertEqual(second_page.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(second_page.data["results"]), 1)
+        self.assertTrue(
+            all(
+                profile["id"] != str(
+                    user_model.objects.get(username="directory-no-consent").pk
+                )
+                for profile in first_page.data["results"] + second_page.data["results"]
+            )
+        )
+
+
+@override_settings(RESEND_API_KEY="test-key")
+class TalentContactTests(APITestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.sender = user_model.objects.create_user(
+            username="sender",
+            email="sender@example.com",
+            first_name="Aminata",
+            last_name="Issa",
+        )
+        self.recipient = user_model.objects.create_user(
+            username="recipient",
+            email="recipient@example.com",
+            first_name="Moussa",
+            last_name="Ali",
+        )
+        self.url = reverse("api_talent_contact", args=[self.recipient.id])
+        self.payload = {"subject": "Proposition", "message": "Bonjour, échangeons."}
+
+    @patch("users.views.resend.Emails.send")
+    def test_authenticated_user_can_contact_member_without_exposing_email(self, send_email):
+        self.client.force_authenticate(user=self.sender)
+
+        response = self.client.post(self.url, self.payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        email = send_email.call_args.args[0]
+        self.assertEqual(email["to"], [self.recipient.email])
+        self.assertEqual(email["reply_to"], self.sender.email)
+        self.assertNotIn(self.recipient.email, response.content.decode())
+
+    def test_anonymous_user_cannot_send_message(self):
+        response = self.client.post(self.url, self.payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_sender_cannot_contact_themselves(self):
+        self.client.force_authenticate(user=self.sender)
+        url = reverse("api_talent_contact", args=[self.sender.id])
+
+        response = self.client.post(url, self.payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_subject_cannot_inject_email_headers(self):
+        self.client.force_authenticate(user=self.sender)
+        payload = {**self.payload, "subject": "Hello\r\nBcc: other@example.com"}
+
+        response = self.client.post(self.url, payload, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

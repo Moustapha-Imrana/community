@@ -1,6 +1,6 @@
 from django.test import TestCase
 
-from .factories import (
+from ..factories import (
     CommunityEventFactory,
     CommunityProjectFactory,
     EventRegistrationFactory,

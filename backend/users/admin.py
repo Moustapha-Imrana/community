@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin
 
-from .models import MembershipRequest
+from .models import BoardMember, MembershipRequest
 
 User = get_user_model()
 
@@ -72,3 +72,13 @@ class MembershipRequestAdmin(admin.ModelAdmin):
   list_editable = ("status",)
   list_per_page = 50
   readonly_fields = ("created_at", "updated_at")
+
+
+@admin.register(BoardMember)
+class BoardMemberAdmin(admin.ModelAdmin):
+  list_display = ("user", "position", "order", "is_visible")
+  list_editable = ("order", "is_visible")
+  list_select_related = ("user",)
+  ordering = ("order", "id")
+  # Nécessite search_fields sur CustomUserAdmin (déjà présent).
+  autocomplete_fields = ("user",)
