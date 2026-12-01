@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ChevronsLeft, ChevronsRight, LifeBuoy, Menu, X } from 'lucide-react';
 import { useApp } from '../providers/AppContext';
@@ -85,6 +85,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [isAuthenticated, role, featuresKey]
   );
+  const activeSection = navigation.find((section) =>
+    section.items.some((item) => item.id === routeTab)
+  )?.label;
+  const [openSection, setOpenSection] = useState<string | null>(
+    () => activeSection ?? navigation[0]?.label ?? null
+  );
+
+  useEffect(() => {
+    if (activeSection) {
+      setOpenSection(activeSection);
+    } else {
+      setOpenSection((current) =>
+        navigation.some((section) => section.label === current)
+          ? current
+          : navigation[0]?.label ?? null
+      );
+    }
+  }, [activeSection, navigation]);
 
   const displayFloatingTrigger = showFloatingTrigger ?? !isAuthenticated;
   const showSearch = isAuthenticated && Boolean(onOpenSearch);
@@ -159,7 +177,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               section={section}
               rail={rail}
               isFirst={index === 0}
+              isOpen={openSection === section.label}
               badges={notificationBadges}
+              onToggle={() =>
+                setOpenSection((current) =>
+                  current === section.label ? null : section.label
+                )
+              }
               onSelect={onNavigation}
             />
           ))}

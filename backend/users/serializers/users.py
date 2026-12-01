@@ -75,7 +75,7 @@ class UserSerializer(EmailValidationMixin, serializers.ModelSerializer):
 
 
 class TalentDirectorySerializer(serializers.ModelSerializer):
-    """Informations publiques nécessaires à l'annuaire, sans données privées."""
+    """Informations visibles par les membres connectés dans l'annuaire."""
 
     class Meta:
         model = User
@@ -85,6 +85,7 @@ class TalentDirectorySerializer(serializers.ModelSerializer):
             "last_name",
             "title",
             "city",
+            "phone",
             "bio",
             "github_url",
             "linkedin_url",

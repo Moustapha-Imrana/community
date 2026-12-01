@@ -1,5 +1,8 @@
 import React, { useRef, useState } from 'react';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useApp } from '../../app/providers/AppContext';
+import { queryKeys } from '../../shared/lib/queryKeys';
+import type { ApiPage, TalentDirectoryUser, User as ApiUser } from '../../shared/types';
 import {
   MapPin,
   Mail,
@@ -21,6 +24,7 @@ import {
   X,
   AlertTriangle,
   MessageCircle,
+  Upload,
 } from 'lucide-react';
 import { memberService } from './memberService';
 
@@ -29,11 +33,12 @@ export const MemberSpaceView: React.FC = () => {
     currentUser,
     user,
     showToast,
-    refreshProfile,
     loginWithTokens,
+    updateUser,
     logout,
     toggleTalentDirectoryConsent,
   } = useApp();
+  const queryClient = useQueryClient();
 
   const [form, setForm] = useState({
     first_name: user?.first_name || '',
@@ -55,6 +60,12 @@ export const MemberSpaceView: React.FC = () => {
   const [consentOverride, setConsentOverride] = useState<boolean | null>(null);
   const [avatarLoading, setAvatarLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraVideoRef = useRef<HTMLVideoElement>(null);
+  const cameraRequestId = useRef(0);
+  const [showAvatarModal, setShowAvatarModal] = useState(false);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [cameraLoading, setCameraLoading] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
 
   const [pwdForm, setPwdForm] = useState({
     old_password: '',
@@ -106,6 +117,40 @@ export const MemberSpaceView: React.FC = () => {
     form.skills !== (user?.skills || '') ||
     form.is_mentor !== (user?.is_mentor || false);
 
+  const syncUpdatedUser = (updatedUser: ApiUser) => {
+    updateUser(updatedUser);
+    queryClient.setQueryData<InfiniteData<ApiPage<TalentDirectoryUser>>>(
+      queryKeys.auth.talentDirectory,
+      (current) =>
+        current && {
+          ...current,
+          pages: current.pages.map((page) => ({
+            ...page,
+            results: page.results.map((talent) =>
+              talent.id === updatedUser.id
+                ? {
+                    ...talent,
+                    first_name: updatedUser.first_name,
+                    last_name: updatedUser.last_name,
+                    title: updatedUser.title,
+                    city: updatedUser.city,
+                    phone: updatedUser.phone,
+                    bio: updatedUser.bio,
+                    skills: updatedUser.skills,
+                    github_url: updatedUser.github_url,
+                    linkedin_url: updatedUser.linkedin_url,
+                    website: updatedUser.website,
+                    avatar: updatedUser.avatar,
+                    is_mentor: updatedUser.is_mentor,
+                  }
+                : talent
+            ),
+          })),
+        }
+    );
+    void queryClient.invalidateQueries({ queryKey: queryKeys.auth.talentDirectory });
+  };
+
   const handleSave = async () => {
     if (saving || !isFormDirty) return;
     setSaving(true);
@@ -125,7 +170,7 @@ export const MemberSpaceView: React.FC = () => {
         is_mentor: form.is_mentor,
       });
       if (res.code === 200 && res.data) {
-        await refreshProfile();
+        syncUpdatedUser(res.data);
         showToast('Profil enregistré.', 'success');
       } else {
         showToast(res.message || 'Erreur lors de l’enregistrement.', 'error');
@@ -162,9 +207,62 @@ export const MemberSpaceView: React.FC = () => {
     }
   };
 
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  React.useEffect(() => {
+    const video = cameraVideoRef.current;
+    if (!video || !cameraStream) return;
+
+    video.srcObject = cameraStream;
+    return () => {
+      video.srcObject = null;
+      cameraStream.getTracks().forEach((track) => track.stop());
+    };
+  }, [cameraStream]);
+
+  const stopCamera = () => {
+    cameraRequestId.current += 1;
+    setCameraStream(null);
+    setCameraLoading(false);
+  };
+
+  const closeAvatarModal = () => {
+    stopCamera();
+    setCameraError(null);
+    setShowAvatarModal(false);
+  };
+
+  const startCamera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError('La caméra n’est pas accessible dans ce navigateur ou cette connexion.');
+      return;
+    }
+
+    const requestId = ++cameraRequestId.current;
+    setCameraError(null);
+    setCameraLoading(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user' },
+        audio: false,
+      });
+      if (cameraRequestId.current !== requestId) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      setCameraStream(stream);
+    } catch (error) {
+      if (cameraRequestId.current === requestId) {
+        setCameraError(
+          error instanceof DOMException && error.name === 'NotAllowedError'
+            ? 'Autorisez l’accès à la caméra dans votre navigateur, puis réessayez.'
+            : 'Impossible d’accéder à la caméra. Vérifiez qu’elle est disponible et réessayez.'
+        );
+      }
+    } finally {
+      if (cameraRequestId.current === requestId) setCameraLoading(false);
+    }
+  };
+
+  const uploadAvatar = async (file: File) => {
     if (!file.type.startsWith('image/')) {
       showToast('Veuillez sélectionner une image.', 'error');
       return;
@@ -180,7 +278,7 @@ export const MemberSpaceView: React.FC = () => {
     try {
       const res = await memberService.updateProfileWithAvatar(fd);
       if (res.code === 200 && res.data) {
-        await refreshProfile();
+        syncUpdatedUser(res.data);
         showToast('Photo mise à jour.', 'success');
       } else {
         showToast(res.message || 'Erreur upload.', 'error');
@@ -191,6 +289,41 @@ export const MemberSpaceView: React.FC = () => {
       setAvatarLoading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
+  };
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    closeAvatarModal();
+    await uploadAvatar(file);
+  };
+
+  const captureAvatar = () => {
+    const video = cameraVideoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      setCameraError('La caméra n’est pas encore prête. Réessayez dans un instant.');
+      return;
+    }
+
+    const scale = Math.min(1, 1280 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const context = canvas.getContext('2d');
+    if (!context) {
+      setCameraError('Impossible de préparer la photo. Réessayez.');
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        setCameraError('Impossible de générer la photo. Réessayez.');
+        return;
+      }
+      const file = new File([blob], 'photo-profil.jpg', { type: 'image/jpeg' });
+      closeAvatarModal();
+      void uploadAvatar(file);
+    }, 'image/jpeg', 0.9);
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -280,7 +413,10 @@ export const MemberSpaceView: React.FC = () => {
                   </div>
                   <button
                     type="button"
-                    onClick={() => fileInputRef.current?.click()}
+                    onClick={() => {
+                      setCameraError(null);
+                      setShowAvatarModal(true);
+                    }}
                     disabled={avatarLoading}
                     className="absolute inset-0 rounded-xl bg-black/45 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white"
                     title="Changer la photo"
@@ -321,7 +457,7 @@ export const MemberSpaceView: React.FC = () => {
                     </p>
                   )}
                   <p className="text-[10px] text-slate-400 pt-0.5">
-                    Cliquez sur la photo pour la modifier
+                    Cliquez sur la photo pour importer une image ou prendre une photo
                   </p>
                 </div>
               </div>
@@ -593,7 +729,7 @@ export const MemberSpaceView: React.FC = () => {
                 <span className="text-sm text-slate-700">
                   Afficher mon profil dans l’annuaire des talents
                   <span className="block text-xs text-slate-500">
-                    Votre e-mail et votre téléphone restent privés.
+                    Votre téléphone sera visible aux membres connectés ; votre e-mail reste privé.
                   </span>
                 </span>
               </label>
@@ -710,6 +846,110 @@ export const MemberSpaceView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {showAvatarModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <button
+            type="button"
+            className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm"
+            onClick={closeAvatarModal}
+            aria-label="Fermer le choix de photo"
+          />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="avatar-dialog-title"
+            className="relative w-full max-w-lg space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl animate-fade-in"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="avatar-dialog-title" className="text-base font-bold text-slate-900">
+                  Modifier la photo de profil
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  Importez une image ou prenez une photo avec votre caméra.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeAvatarModal}
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                aria-label="Fermer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {cameraStream ? (
+              <div className="space-y-4">
+                <video
+                  ref={cameraVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="aspect-[4/3] w-full rounded-xl bg-slate-950 object-cover"
+                />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopCamera();
+                      fileInputRef.current?.click();
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    <Upload className="h-4 w-4" />
+                    Choisir une image
+                  </button>
+                  <button
+                    type="button"
+                    onClick={captureAvatar}
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-700"
+                  >
+                    <Camera className="h-4 w-4" />
+                    Prendre cette photo
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={avatarLoading}
+                  className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 p-4 text-center transition hover:border-blue-300 hover:bg-blue-50 disabled:opacity-60"
+                >
+                  <Upload className="h-6 w-6 text-blue-600" />
+                  <span className="text-sm font-bold text-slate-800">Importer une image</span>
+                  <span className="text-xs text-slate-500">Choisir un fichier sur l’appareil</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void startCamera()}
+                  disabled={cameraLoading || avatarLoading}
+                  className="flex min-h-32 flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 p-4 text-center transition hover:border-blue-300 hover:bg-blue-50 disabled:opacity-60"
+                >
+                  {cameraLoading ? (
+                    <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                  ) : (
+                    <Camera className="h-6 w-6 text-blue-600" />
+                  )}
+                  <span className="text-sm font-bold text-slate-800">
+                    {cameraLoading ? 'Ouverture de la caméra…' : 'Prendre une photo'}
+                  </span>
+                  <span className="text-xs text-slate-500">Utiliser la caméra de l’appareil</span>
+                </button>
+              </div>
+            )}
+
+            {cameraError && (
+              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
+                {cameraError}
+              </p>
+            )}
+          </section>
+        </div>
+      )}
 
       {/* ========== MODAL CONFIRMATION SUPPRESSION ========== */}
       {showDeleteModal && (

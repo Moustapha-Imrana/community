@@ -21,7 +21,7 @@ class TalentDirectoryTests(APITestCase):
         )
         self.url = reverse("api_talent_directory")
 
-    def test_authenticated_user_can_list_public_profiles_without_private_fields(self):
+    def test_authenticated_user_can_list_public_profiles_with_phone_but_without_email(self):
         self.client.force_authenticate(user=self.user)
 
         response = self.client.get(self.url)
@@ -32,8 +32,8 @@ class TalentDirectoryTests(APITestCase):
         self.assertEqual(profiles[0]["id"], str(self.user.id))
         self.assertEqual(profiles[0]["first_name"], "Aminata")
         self.assertEqual(profiles[0]["skills"], "Python, Django")
+        self.assertEqual(profiles[0]["phone"], self.user.phone)
         self.assertNotIn("email", profiles[0])
-        self.assertNotIn("phone", profiles[0])
 
     def test_anonymous_user_cannot_list_profiles(self):
         response = self.client.get(self.url)

@@ -8,13 +8,15 @@ import {
   Users,
   Search,
   MapPin,
+  Phone,
   Mail,
   Send,
   Github,
   Linkedin,
   ExternalLink,
-  ShieldCheck,
-  X
+  X,
+  BriefcaseBusiness,
+  Code2
 } from 'lucide-react';
 import { authService } from '../auth';
 
@@ -24,6 +26,7 @@ interface TalentProfile {
   lastName: string;
   title: string;
   city: string;
+  phone: string;
   bio: string;
   skills: string[];
   githubUrl: string;
@@ -39,6 +42,7 @@ const toTalentProfile = (user: TalentDirectoryUser): TalentProfile => ({
   lastName: user.last_name,
   title: user.title,
   city: user.city,
+  phone: user.phone,
   bio: user.bio,
   skills: user.skills.split(',').map((skill) => skill.trim()).filter(Boolean),
   githubUrl: user.github_url,
@@ -149,10 +153,6 @@ export const TalentsView: React.FC = () => {
           </p>
         </div>
 
-        <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0" />
-          <span>Les profils publics sont affichés sans e-mail ni téléphone. Un message peut être envoyé via le serveur.</span>
-        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -205,32 +205,6 @@ export const TalentsView: React.FC = () => {
 
         </div>
 
-        {/* Quick popular tags */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-            Filtres rapides :
-          </span>
-          {availableSkills.map(skill => (
-            <button
-              key={skill}
-              onClick={() => setSelectedSkill(selectedSkill === skill ? 'all' : skill)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${selectedSkill === skill
-                ? 'bg-blue-600 text-white font-bold'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                }`}
-            >
-              {skill}
-            </button>
-          ))}
-          {selectedSkill !== 'all' && (
-            <button
-              onClick={() => setSelectedSkill('all')}
-              className="text-xs text-blue-600 underline ml-2 font-semibold"
-            >
-              Réinitialiser
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Talents Grid */}
@@ -244,117 +218,166 @@ export const TalentsView: React.FC = () => {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {visibleTalents.map(talent => (
-              <div
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h2 className="mt-1 text-xl font-black text-slate-900">Les profils</h2>
+            </div>
+            <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600">
+              {visibleTalents.length} profil{visibleTalents.length > 1 ? 's' : ''} affiché{visibleTalents.length > 1 ? 's' : ''}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {visibleTalents.map((talent) => (
+              <article
                 key={talent.id}
-                className="flex flex-col justify-between p-6 rounded-3xl bg-white border border-slate-200 hover:border-blue-300 shadow-xs transition space-y-4"
+                className="w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md"
               >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
+                <div className="h-1 w-full bg-blue-600" />
+                <div className="p-5">
+                  <div className="flex items-start gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setProfileModalUser(talent)}
+                      className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-100 text-base font-bold text-blue-800 ring-2 ring-blue-50 transition hover:ring-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      aria-label={`Voir le profil de ${[talent.firstName, talent.lastName].filter(Boolean).join(' ') || 'ce membre'}`}
+                      aria-haspopup="dialog"
+                      title="Voir le profil"
+                    >
+                      {talent.avatarUrl ? (
+                        <img src={talent.avatarUrl} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        `${talent.firstName[0] || ''}${talent.lastName[0] || ''}` || 'M'
+                      )}
+                    </button>
+                    <div className="min-w-0 flex-1 pt-0.5">
+                      <h3 className="truncate text-sm font-bold text-slate-900">
+                        {[talent.firstName, talent.lastName].filter(Boolean).join(' ') || 'Membre de La Cellule'}
+                      </h3>
+                      <p className="mt-1 flex items-start gap-1.5 text-xs leading-5 text-slate-600">
+                        <BriefcaseBusiness className="mt-1 h-3.5 w-3.5 shrink-0 text-blue-600" />
+                        <span className="line-clamp-2">{talent.title || 'Profil numérique'}</span>
+                      </p>
+                      <span className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        talent.isMentor
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-slate-100 text-slate-600'
+                      }`}>
+                        {talent.isMentor ? 'Mentor' : 'Membre'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 text-slate-500">
+                      <MapPin className="h-3.5 w-3.5 text-slate-400" />
+                      {talent.city ? `${talent.city}, Niger` : 'Ville non renseignée'}
+                    </span>
+                    {talent.phone && (
+                      <a
+                        href={`tel:${talent.phone}`}
+                        className="inline-flex items-center gap-1.5 font-medium text-slate-600 transition hover:text-blue-700"
+                      >
+                        <Phone className="h-3.5 w-3.5 text-slate-400" />
+                        {talent.phone}
+                      </a>
+                    )}
+                  </div>
+
+                  <p className="mt-3 text-xs leading-relaxed text-slate-600 line-clamp-3">
+                    {talent.bio || 'Ce membre n’a pas encore ajouté de présentation.'}
+                  </p>
+
+                  <div className="mt-4">
+                    <p className="mb-2 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <Code2 className="h-3.5 w-3.5" />
+                      Compétences
+                    </p>
+                    {talent.skills.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {talent.skills.slice(0, 3).map((skill) => (
+                          <span
+                            key={skill}
+                            className="rounded-lg border border-blue-100 bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-800"
+                          >
+                            {skill}
+                          </span>
+                        ))}
+                        {talent.skills.length > 3 && (
+                          <span className="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-600">
+                            +{talent.skills.length - 3}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-400">Non renseignées</p>
+                    )}
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                    <div className="flex items-center gap-1">
+                      {talent.githubUrl && (
+                        <a
+                          href={talent.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-900"
+                          title={`GitHub de ${talent.firstName}`}
+                          aria-label={`GitHub de ${talent.firstName}`}
+                        >
+                          <Github className="h-4 w-4" />
+                        </a>
+                      )}
+                      {talent.linkedinUrl && (
+                        <a
+                          href={talent.linkedinUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
+                          title={`LinkedIn de ${talent.firstName}`}
+                          aria-label={`LinkedIn de ${talent.firstName}`}
+                        >
+                          <Linkedin className="h-4 w-4" />
+                        </a>
+                      )}
+                      {talent.website && (
+                        <a
+                          href={talent.website}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="rounded-lg p-2 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600"
+                          title={`Site web de ${talent.firstName}`}
+                          aria-label={`Site web de ${talent.firstName}`}
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setProfileModalUser(talent)}
-                        className="w-12 h-12 shrink-0 overflow-hidden rounded-2xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-sm shadow-xs transition hover:ring-2 hover:ring-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        aria-label={`Voir le profil de ${[talent.firstName, talent.lastName].filter(Boolean).join(' ') || 'ce membre'}`}
-                        aria-haspopup="dialog"
-                        title="Voir le profil"
+                        className="rounded-lg px-2 py-2 text-[11px] font-bold text-slate-600 transition hover:bg-slate-100"
                       >
-                        {talent.avatarUrl ? (
-                          <img src={talent.avatarUrl} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                          `${talent.firstName[0] || ''}${talent.lastName[0] || ''}` || 'M'
-                        )}
+                        Profil
                       </button>
-                      <div>
-                        <h3 className="font-bold text-sm text-slate-900">
-                          {[talent.firstName, talent.lastName].filter(Boolean).join(' ') || 'Membre de La Cellule'}
-                        </h3>
-                        <p className="text-xs text-blue-700 font-medium">
-                          {talent.title || 'Profil numérique'}
-                        </p>
-                      </div>
+                      {user?.id !== talent.id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setContactModalUser(talent);
+                            setContactError(null);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-[11px] font-bold text-white transition hover:bg-blue-700"
+                        >
+                          <Mail className="h-3.5 w-3.5" />
+                          Contacter
+                        </button>
+                      )}
                     </div>
-                    <span className="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                      {talent.isMentor ? 'Mentor' : 'Membre'}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                    <span>{talent.city ? `${talent.city}, Niger` : 'Niger'}</span>
-                  </div>
-
-                  {talent.bio && (
-                    <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                      {talent.bio}
-                    </p>
-                  )}
-
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {talent.skills.map((skill, idx) => (
-                      <span
-                        key={idx}
-                        className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 border border-slate-200"
-                      >
-                        {skill}
-                      </span>
-                    ))}
                   </div>
                 </div>
-
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 text-slate-400">
-                    {talent.githubUrl && (
-                      <a
-                        href={talent.githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="hover:text-slate-900 transition"
-                        title={`GitHub de ${talent.firstName}`}
-                      >
-                        <Github className="w-4 h-4" />
-                      </a>
-                    )}
-                    {talent.linkedinUrl && (
-                      <a
-                        href={talent.linkedinUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="hover:text-blue-600 transition"
-                        title={`LinkedIn de ${talent.firstName}`}
-                      >
-                        <Linkedin className="w-4 h-4" />
-                      </a>
-                    )}
-                    {talent.website && (
-                      <a
-                        href={talent.website}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="hover:text-blue-600 transition"
-                        title={`Site web de ${talent.firstName}`}
-                      >
-                        <ExternalLink className="w-4 h-4" />
-                      </a>
-                    )}
-                  </div>
-                  {user?.id !== talent.id && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setContactModalUser(talent);
-                        setContactError(null);
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-blue-700"
-                    >
-                      <Mail className="h-3.5 w-3.5" />
-                      Contacter {talent.firstName || 'ce membre'}
-                    </button>
-                  )}
-                </div>
-              </div>
+              </article>
             ))}
           </div>
 
@@ -442,10 +465,21 @@ export const TalentsView: React.FC = () => {
                 <p className="text-sm font-medium text-blue-700">
                   {profileModalUser.title || 'Profil numérique'}
                 </p>
-                <p className="flex items-center justify-center gap-2 text-sm text-slate-500 sm:justify-start">
-                  <MapPin className="h-4 w-4 text-blue-600" />
-                  {profileModalUser.city ? `${profileModalUser.city}, Niger` : 'Niger'}
-                </p>
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-start">
+                  <p className="flex items-center gap-2 text-sm text-slate-500">
+                    <MapPin className="h-4 w-4 text-blue-600" />
+                    {profileModalUser.city ? `${profileModalUser.city}, Niger` : 'Niger'}
+                  </p>
+                  {profileModalUser.phone && (
+                    <a
+                      href={`tel:${profileModalUser.phone}`}
+                      className="flex items-center gap-2 text-sm font-medium text-slate-600 transition hover:text-blue-700"
+                    >
+                      <Phone className="h-4 w-4 text-blue-600" />
+                      {profileModalUser.phone}
+                    </a>
+                  )}
+                </div>
               </div>
             </div>
 

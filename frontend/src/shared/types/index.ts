@@ -260,6 +260,7 @@ export interface TalentDirectoryUser {
   last_name: string;
   title: string;
   city: string;
+  phone: string;
   bio: string;
   github_url: string;
   linkedin_url: string;
