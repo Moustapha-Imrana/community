@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  CalendarDays,
   ChevronDown,
   ChevronRight,
   LogOut,
@@ -194,17 +193,6 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
           </button>
 
           <LiveClock />
-
-          <button
-            type="button"
-            onClick={() => navigateTo('events')}
-            className={`${ghostButton} ${routeTab === 'events' ? 'bg-blue-50 text-blue-700' : ''}`}
-            aria-label="Voir les événements"
-            title="Événements"
-          >
-            <CalendarDays className="h-4 w-4" />
-            <span className="hidden text-xs font-semibold xl:inline">Événements</span>
-          </button>
 
           <NotificationsMenu
             items={notificationItems}
