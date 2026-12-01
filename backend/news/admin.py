@@ -1,11 +1,20 @@
 from django.contrib import admin
 from django.utils.html import format_html
 
+from notifications.admin_utils import NotifyMembersOnSaveAdminMixin
+
 from .models import NewsArticle
 
 
 @admin.register(NewsArticle)
-class NewsArticleAdmin(admin.ModelAdmin):
+class NewsArticleAdmin(NotifyMembersOnSaveAdminMixin, admin.ModelAdmin):
+    notification_target_tab = "news"
+    notification_section_label = "Actualités"
+    notification_title_prefix = "Nouvelle actualité"
+
+    def is_notification_public(self, obj):
+        return obj.is_published
+
     list_display = (
         "title",
         "category",

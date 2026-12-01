@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 import { pathForTab, tabForPath } from '../routes';
-import { TopbarNotification, TopbarProps } from './topbar';
+import type { TopbarNotification, TopbarProps } from './topbar/types';
 import { useDismiss } from './topbar/hooks';
 import { accountMenuItems, focusRing, ghostButton, pageLabels, roleStyles, scrollTop } from './topbar/constants';
 import { useApp } from '../providers/AppContext';
@@ -81,7 +81,7 @@ export const Topbar: React.FC<TopbarProps> = ({ onMenuClick }) => {
 
   const notificationItems = useMemo<TopbarNotification[]>(
     () =>
-      notifications.map((NavItem) => ({
+      notifications.map((item) => ({
         id: item.id,
         title: item.title,
         description: item.message,

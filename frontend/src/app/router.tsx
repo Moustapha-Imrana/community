@@ -9,6 +9,7 @@ import { LoginView } from '../features/auth/LoginView';
 import { RegisterView } from '../features/auth/RegisterView';
 import { AuthProvider, ProtectedRoute } from '../features/auth';
 import { UiProvider } from './providers/UiContext';
+import { developmentFeatures } from './routes';
 
 const AboutView = lazy(() =>
   import('../features/static/AboutView').then(({ AboutView }) => ({
@@ -33,6 +34,11 @@ const GalleryView = lazy(() =>
 const MessagesView = lazy(() =>
   import('../features/static/MessagesView').then(({ MessagesView }) => ({
     default: MessagesView,
+  }))
+);
+const DevelopmentView = lazy(() =>
+  import('../features/static/DevelopmentView').then(({ DevelopmentView }) => ({
+    default: DevelopmentView,
   }))
 );
 const JoinView = lazy(() =>
@@ -164,6 +170,10 @@ export const router = createBrowserRouter([
           { path: 'challenge', element: routeElement(<ChallengeView />, 'Défi') },
           { path: 'messages', element: routeElement(<MessagesView />, 'Messages') },
           { path: 'gallery', element: routeElement(<GalleryView />, 'Galerie') },
+          ...developmentFeatures.map(({ id, title }) => ({
+            path: id,
+            element: routeElement(<DevelopmentView title={title} />, title),
+          })),
         ],
       },
       { path: '*', element: routeElement(<NotFoundView />, 'Page introuvable') },

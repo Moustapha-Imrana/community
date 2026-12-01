@@ -396,7 +396,7 @@ export interface ApiCommunityNotification {
   id: string;
   title: string;
   message: string;
-  target_tab: 'events' | 'forum' | 'projects';
+  target_tab: 'events' | 'forum' | 'projects' | 'trainings' | 'news' | 'partners' | 'poll';
   created_at: string;
   is_read: boolean;
 }

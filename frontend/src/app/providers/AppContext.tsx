@@ -253,7 +253,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       requireApiData(await notificationService.getNotificationsPage(pageParam, { signal })),
     getNextPageParam,
     refetchInterval: () =>
-      document.visibilityState === 'visible' ? 60_000 : false,
+      document.visibilityState === 'visible' ? 15_000 : false,
   });
   const notifications = useMemo(
     () => notificationsQuery.data?.pages.flatMap((page) => page.results) ?? [],

@@ -9,6 +9,10 @@ class Notification(models.Model):
         ("events", "Événements"),
         ("forum", "Forum"),
         ("projects", "Projets"),
+        ("trainings", "Formations"),
+        ("news", "Actualités"),
+        ("partners", "Partenaires"),
+        ("poll", "Sondage"),
     ]
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)

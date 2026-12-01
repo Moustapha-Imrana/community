@@ -1,11 +1,23 @@
 from django.contrib import admin, messages
 from django.utils.html import format_html
 
+from notifications.admin_utils import (
+    NotifyMembersOnSaveAdminMixin,
+    notify_active_members,
+)
+
 from .models import Partner, PartnerProposal
 
 
 @admin.register(Partner)
-class PartnerAdmin(admin.ModelAdmin):
+class PartnerAdmin(NotifyMembersOnSaveAdminMixin, admin.ModelAdmin):
+    notification_target_tab = "partners"
+    notification_section_label = "Partenaires"
+    notification_title_prefix = "Nouveau partenaire"
+
+    def is_notification_public(self, obj):
+        return obj.is_published
+
     list_display = (
         "name",
         "partner_type",
@@ -69,7 +81,18 @@ class PartnerProposalAdmin(admin.ModelAdmin):
 
     @admin.action(description="Approuver et publier les propositions sélectionnées")
     def approve_proposals(self, request, queryset):
-        approved = sum(proposal.approve() for proposal in queryset)
+        approved = 0
+        for proposal in queryset:
+            if proposal.approve():
+                approved += 1
+                notify_active_members(
+                    title=f"Nouveau partenaire : {proposal.organization}"[:180],
+                    message=(
+                        f"Le partenaire « {proposal.organization} » est maintenant "
+                        "disponible dans la rubrique Partenaires."
+                    ),
+                    target_tab="partners",
+                )
         self.message_user(
             request,
             f"{approved} proposition(s) approuvée(s) et publiée(s).",
