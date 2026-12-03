@@ -1,3 +1,5 @@
+import logging
+
 import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -10,6 +12,7 @@ from .serializers import UserSerializer
 from .tokens import issue_tokens
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"
 GITHUB_USER_URL = "https://api.github.com/user"
@@ -60,9 +63,25 @@ class GithubLoginView(APIView):
           headers={"Accept": "application/json"},
           timeout=HTTP_TIMEOUT,
       )
-      access_token = token_res.json().get("access_token")
+      token_data = token_res.json()
+      access_token = token_data.get("access_token")
+
+      # ---- CORRECTION : remonter la vraie cause renvoyée par GitHub ----
       if not access_token:
-        return _error("Code GitHub invalide ou expiré.")
+        gh_error = token_data.get("error", "unknown")
+        logger.warning(
+            "GitHub OAuth : %s (%s)",
+            gh_error,
+            token_data.get("error_description", ""),
+        )
+        if gh_error == "bad_verification_code":
+          return _error("Code GitHub invalide ou expiré. Relancez la connexion.")
+        return _error(
+            "Configuration GitHub incorrecte sur le serveur.",
+            status.HTTP_502_BAD_GATEWAY,
+            github_error=gh_error,
+        )
+      # ------------------------------------------------------------------
 
       # 2. Profil et emails de l'utilisateur.
       headers = {
