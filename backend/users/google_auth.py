@@ -1,3 +1,5 @@
+import logging
+
 import requests
 from cachecontrol import CacheControl
 from django.conf import settings
@@ -14,6 +16,7 @@ from .serializers import UserSerializer
 from .tokens import issue_tokens
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
 
 # Session HTTP avec cache : les certificats publics de Google ne sont
 # téléchargés qu'une fois (et rafraîchis selon leurs en-têtes de cache).
@@ -47,11 +50,14 @@ class GoogleLoginView(APIView):
       info = id_token.verify_oauth2_token(
           credential, _google_request, settings.GOOGLE_CLIENT_ID
       )
-    except ValueError:
+    # ---- CORRECTION : logger la cause réelle du rejet ----
+    except ValueError as exc:
+      logger.warning("Google ID token rejeté : %s", exc)
       return Response(
           {"error": "Jeton Google invalide."},
           status=status.HTTP_400_BAD_REQUEST,
       )
+    # ------------------------------------------------------
     except TransportError:
       return Response(
           {"error": "Google est injoignable, réessayez."},
