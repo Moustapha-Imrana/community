@@ -282,6 +282,14 @@ export interface AuthResponse {
   created?: boolean;
 }
 
+export interface GoogleLoginResponse {
+  access?: string;
+  refresh?: string;
+  user?: User;
+  created?: boolean;
+  password_setup_required?: boolean;
+}
+
 export interface RegisterPayload {
   first_name: string;
   last_name: string;

@@ -5,7 +5,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from users.github_auth import GithubLoginView
-from users.google_auth import GoogleLoginView
+from users.google_auth import GoogleLoginView, GoogleSetPasswordView
 from users.membership_views import MembershipRequestCreateView
 from users.views import (
     BoardMemberListView,
@@ -195,6 +195,11 @@ urlpatterns = [
 
     # Social
     path("auth/google/", GoogleLoginView.as_view(), name="api_google_login"),
+    path(
+        "auth/google/set-password/",
+        GoogleSetPasswordView.as_view(),
+        name="api_google_set_password",
+    ),
     path("auth/github/", GithubLoginView.as_view(), name="api_github_login"),
 
     # JWT : renouvellement
