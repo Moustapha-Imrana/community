@@ -34,7 +34,7 @@ class OriginEnvironmentSettingsTests(SimpleTestCase):
                     "}))"
                 ),
             ],
-            cwd=Path(__file__).resolve().parents[1],
+            cwd=Path(__file__).resolve().parents[2],
             env=environment,
             capture_output=True,
             check=False,
@@ -81,7 +81,7 @@ class OriginEnvironmentSettingsTests(SimpleTestCase):
                     "}))"
                 ),
             ],
-            cwd=Path(__file__).resolve().parents[1],
+            cwd=Path(__file__).resolve().parents[2],
             env=environment,
             capture_output=True,
             check=False,
@@ -122,7 +122,7 @@ class OriginEnvironmentSettingsTests(SimpleTestCase):
                     "}))"
                 ),
             ],
-            cwd=Path(__file__).resolve().parents[1],
+            cwd=Path(__file__).resolve().parents[2],
             env=environment,
             capture_output=True,
             check=False,
@@ -164,7 +164,7 @@ class OriginEnvironmentSettingsTests(SimpleTestCase):
                     "}))"
                 ),
             ],
-            cwd=Path(__file__).resolve().parents[1],
+            cwd=Path(__file__).resolve().parents[2],
             env=environment,
             capture_output=True,
             check=False,
