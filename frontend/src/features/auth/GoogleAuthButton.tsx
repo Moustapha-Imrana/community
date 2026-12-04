@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../app/providers/AppContext';
-import { authService } from './authService';
+import { authService, GOOGLE_PASSWORD_SETUP_NOTICE_KEY } from './authService';
 
 interface GoogleCredentialResponse {
   credential: string;
@@ -46,10 +46,6 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [setupError, setSetupError] = useState('');
-  const [setupCredential, setSetupCredential] = useState('');
-  const [password, setPassword] = useState('');
-  const [passwordConfirmation, setPasswordConfirmation] = useState('');
-  const [settingPassword, setSettingPassword] = useState(false);
   const agreeTermsRef = useRef(agreeTerms);
   const actionsRef = useRef({ loginWithTokens, showToast });
 
@@ -75,17 +71,13 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
         );
         if (
           (response.code === 200 || response.code === 201) &&
-          response.data?.password_setup_required
-        ) {
-          setSetupCredential(credential);
-          return;
-        }
-        if (
-          (response.code === 200 || response.code === 201) &&
           response.data?.access &&
           response.data.refresh &&
           response.data.user
         ) {
+          if (!response.data.user.has_password) {
+            sessionStorage.setItem(GOOGLE_PASSWORD_SETUP_NOTICE_KEY, '1');
+          }
           actionsRef.current.loginWithTokens(
             response.data.access,
             response.data.refresh,
@@ -162,58 +154,6 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
     };
   }, []);
 
-  const handlePasswordSetup = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (password !== passwordConfirmation) {
-      actionsRef.current.showToast('Les mots de passe ne correspondent pas.', 'error');
-      return;
-    }
-
-    setSettingPassword(true);
-    try {
-      const response = await authService.googleSetPassword(setupCredential, password);
-      if (
-        response.code === 200 &&
-        response.data?.access &&
-        response.data.refresh &&
-        response.data.user
-      ) {
-        setSetupCredential('');
-        setPassword('');
-        setPasswordConfirmation('');
-        actionsRef.current.loginWithTokens(
-          response.data.access,
-          response.data.refresh,
-          response.data.user
-        );
-        actionsRef.current.showToast(
-          'Mot de passe créé et connexion réussie !',
-          'success'
-        );
-        return;
-      }
-
-      const errorData = response.data as
-        | { error?: string; new_password?: string[] }
-        | null;
-      actionsRef.current.showToast(
-        errorData?.new_password?.join(' ') ||
-          errorData?.error ||
-          response.message ||
-          'Impossible de définir votre mot de passe.',
-        'error'
-      );
-    } catch (error) {
-      console.error('Erreur lors de la création du mot de passe:', error);
-      actionsRef.current.showToast(
-        'Impossible de contacter le serveur. Réessayez.',
-        'error'
-      );
-    } finally {
-      setSettingPassword(false);
-    }
-  };
-
   const handleClick = () => {
     if (requireTerms && !agreeTerms) {
       showToast('Veuillez accepter la charte éthique et bénévole.', 'error');
@@ -237,68 +177,6 @@ export const GoogleAuthButton: React.FC<GoogleAuthButtonProps> = ({
       }
     });
   };
-
-  if (setupCredential) {
-    return (
-      <form
-        onSubmit={handlePasswordSetup}
-        className="w-full space-y-3 rounded-xl border border-blue-100 bg-blue-50/60 p-4"
-      >
-        <div>
-          <h3 className="text-sm font-bold text-slate-900">
-            Créez le mot de passe de votre compte
-          </h3>
-          <p className="mt-1 text-xs text-slate-600">
-            Choisissez un mot de passe pour cette application. Votre mot de passe Google
-            n’est jamais demandé ni transmis.
-          </p>
-        </div>
-        <input
-          type="password"
-          autoComplete="new-password"
-          minLength={8}
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          placeholder="Au moins 8 caractères"
-          aria-label="Mot de passe de l’application"
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-        <input
-          type="password"
-          autoComplete="new-password"
-          minLength={8}
-          required
-          value={passwordConfirmation}
-          onChange={(event) => setPasswordConfirmation(event.target.value)}
-          placeholder="Confirmer le mot de passe"
-          aria-label="Confirmer le mot de passe de l’application"
-          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-        <div className="flex gap-2">
-          <button
-            type="submit"
-            disabled={settingPassword || loading}
-            className="flex-1 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {settingPassword ? 'Enregistrement...' : 'Créer le mot de passe et continuer'}
-          </button>
-          <button
-            type="button"
-            disabled={settingPassword}
-            onClick={() => {
-              setSetupCredential('');
-              setPassword('');
-              setPasswordConfirmation('');
-            }}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-600 disabled:opacity-60"
-          >
-            Annuler
-          </button>
-        </div>
-      </form>
-    );
-  }
 
   return (
     <button

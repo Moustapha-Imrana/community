@@ -31,6 +31,11 @@ PROFILE_FIELDS = [
 class UserSerializer(EmailValidationMixin, serializers.ModelSerializer):
     """Lecture et mise à jour du profil (aucun mot de passe ici)."""
 
+    has_password = serializers.SerializerMethodField()
+
+    def get_has_password(self, obj):
+        return obj.has_usable_password()
+
     def validate_avatar(self, value):
         if value is None:
             return value
@@ -70,8 +75,8 @@ class UserSerializer(EmailValidationMixin, serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = PROFILE_FIELDS
-        read_only_fields = ["id", "agree_terms"]
+        fields = [*PROFILE_FIELDS, "has_password"]
+        read_only_fields = ["id", "agree_terms", "has_password"]
 
 
 class TalentDirectorySerializer(serializers.ModelSerializer):

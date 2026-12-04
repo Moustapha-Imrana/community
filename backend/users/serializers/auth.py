@@ -66,13 +66,24 @@ class LoginSerializer(serializers.Serializer):
 
 
 class ChangePasswordSerializer(serializers.Serializer):
-    old_password = serializers.CharField(write_only=True)
+    old_password = serializers.CharField(write_only=True, required=False)
     new_password = serializers.CharField(write_only=True)
 
     def validate_old_password(self, value):
-        if not self.context["request"].user.check_password(value):
+        user = self.context["request"].user
+        if user.has_usable_password() and not user.check_password(value):
             raise serializers.ValidationError("Ancien mot de passe incorrect.")
         return value
+
+    def validate(self, attrs):
+        if (
+            self.context["request"].user.has_usable_password()
+            and not attrs.get("old_password")
+        ):
+            raise serializers.ValidationError(
+                {"old_password": "L’ancien mot de passe est requis."}
+            )
+        return attrs
 
     def validate_new_password(self, value):
         validate_password(value, user=self.context["request"].user)

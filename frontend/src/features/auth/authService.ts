@@ -1,5 +1,7 @@
 import { apiClient } from "@/src/shared/lib/apiClient";
-import { ApiPage, ApiResponse, AuthResponse, GoogleLoginResponse, LoginPayload, RegisterPayload, RequestOptions, TalentContactPayload, TalentDirectoryUser, User } from "@/src/shared/types";
+import { ApiPage, ApiResponse, AuthResponse, LoginPayload, RegisterPayload, RequestOptions, TalentContactPayload, TalentDirectoryUser, User } from "@/src/shared/types";
+
+export const GOOGLE_PASSWORD_SETUP_NOTICE_KEY = 'google_password_setup_notice';
 
 /**
  * Choix de la charte fait sur l'écran de connexion (case à cocher), mémorisé en sessionStorage.
@@ -91,20 +93,10 @@ export const authService = {
   async googleLogin(
     credential: string,
     agreeTerms: boolean = rememberedTerms()
-  ): Promise<ApiResponse<GoogleLoginResponse>> {
-    return apiClient.post<GoogleLoginResponse>('/auth/google/', {
+  ): Promise<ApiResponse<AuthResponse>> {
+    return apiClient.post<AuthResponse>('/auth/google/', {
       credential,
       agree_terms: agreeTerms,
-    });
-  },
-
-  async googleSetPassword(
-    credential: string,
-    newPassword: string
-  ): Promise<ApiResponse<AuthResponse>> {
-    return apiClient.post<AuthResponse>('/auth/google/set-password/', {
-      credential,
-      new_password: newPassword,
     });
   },
 

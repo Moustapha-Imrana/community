@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 )
 class SocialLoginTests(APITestCase):
     @patch("users.google_auth.id_token.verify_oauth2_token")
-    def test_google_signup_requires_an_app_password_before_issuing_tokens(self, verify_token):
+    def test_google_signup_issues_tokens_for_account_without_a_password(self, verify_token):
         verify_token.return_value = {
             "email": "google-member@example.com",
             "email_verified": True,
@@ -29,8 +29,10 @@ class SocialLoginTests(APITestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertTrue(response.data["password_setup_required"])
-        self.assertNotIn("access", response.data)
+        self.assertIn("access", response.data)
+        self.assertIn("refresh", response.data)
+        self.assertTrue(response.data["created"])
+        self.assertFalse(response.data["user"]["has_password"])
         user = get_user_model().objects.get(email="google-member@example.com")
         self.assertFalse(user.has_usable_password())
         verify_token.assert_called_once()
@@ -58,86 +60,43 @@ class SocialLoginTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("access", response.data)
         self.assertIn("refresh", response.data)
+        self.assertTrue(response.data["user"]["has_password"])
 
-    @patch("users.google_auth.id_token.verify_oauth2_token")
-    def test_google_account_can_set_an_app_password_after_google_verification(
-        self, verify_token
-    ):
-        verify_token.return_value = {
-            "email": "google-member@example.com",
-            "email_verified": True,
-        }
+    def test_google_created_account_can_set_password_while_authenticated(self):
         user = get_user_model().objects.create_user(
             username="google-member@example.com",
             email="google-member@example.com",
         )
         user.set_unusable_password()
         user.save(update_fields=["password"])
+        self.client.force_authenticate(user=user)
 
         response = self.client.post(
-            reverse("api_google_set_password"),
-            {
-                "credential": "mock-google-credential",
-                "new_password": "Uncommon-Passphrase-742!",
-            },
+            reverse("api_change_password"),
+            {"new_password": "Uncommon-Passphrase-742!"},
             format="json",
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertIn("access", response.data)
-        self.assertIn("refresh", response.data)
         user.refresh_from_db()
         self.assertTrue(user.check_password("Uncommon-Passphrase-742!"))
-        verify_token.assert_called_once()
 
-    @patch("users.google_auth.id_token.verify_oauth2_token")
-    def test_google_password_setup_rejects_weak_passwords(self, verify_token):
-        verify_token.return_value = {
-            "email": "google-member@example.com",
-            "email_verified": True,
-        }
+    def test_existing_password_change_still_requires_the_old_password(self):
         user = get_user_model().objects.create_user(
-            username="google-member@example.com",
-            email="google-member@example.com",
-        )
-        user.set_unusable_password()
-        user.save(update_fields=["password"])
-
-        response = self.client.post(
-            reverse("api_google_set_password"),
-            {"credential": "mock-google-credential", "new_password": "123"},
-            format="json",
-        )
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("new_password", response.data)
-        user.refresh_from_db()
-        self.assertFalse(user.has_usable_password())
-
-    @patch("users.google_auth.id_token.verify_oauth2_token")
-    def test_google_password_setup_cannot_replace_an_existing_password(self, verify_token):
-        verify_token.return_value = {
-            "email": "google-member@example.com",
-            "email_verified": True,
-        }
-        user = get_user_model().objects.create_user(
-            username="google-member@example.com",
-            email="google-member@example.com",
+            username="password-member",
+            email="password-member@example.com",
             password="Existing-Strong-Passphrase-742!",
         )
+        self.client.force_authenticate(user=user)
 
         response = self.client.post(
-            reverse("api_google_set_password"),
-            {
-                "credential": "mock-google-credential",
-                "new_password": "Another-Strong-Passphrase-742!",
-            },
+            reverse("api_change_password"),
+            {"new_password": "Another-Strong-Passphrase-742!"},
             format="json",
         )
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        user.refresh_from_db()
-        self.assertTrue(user.check_password("Existing-Strong-Passphrase-742!"))
+        self.assertIn("old_password", response.data)
 
     @patch("users.github_auth._session.get")
     @patch("users.github_auth._session.post")

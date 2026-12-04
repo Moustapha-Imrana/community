@@ -84,6 +84,7 @@ export const MemberSpaceView: React.FC = () => {
 
   const initials =
     `${(user?.first_name || currentUser.firstName || '?')[0]}${(user?.last_name || currentUser.lastName || '?')[0]}`.toUpperCase();
+  const hasPassword = user?.has_password ?? true;
 
   React.useEffect(() => {
     if (!user) return;
@@ -328,8 +329,8 @@ export const MemberSpaceView: React.FC = () => {
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pwdForm.new_password.length < 6) {
-      showToast('Le mot de passe doit faire au moins 6 caractères.', 'error');
+    if (pwdForm.new_password.length < 8) {
+      showToast('Le mot de passe doit faire au moins 8 caractères.', 'error');
       return;
     }
     if (pwdForm.new_password !== pwdForm.confirm_password) {
@@ -339,12 +340,17 @@ export const MemberSpaceView: React.FC = () => {
     setPwdLoading(true);
     try {
       const res = await memberService.changePassword({
-        old_password: pwdForm.old_password,
+        ...(hasPassword ? { old_password: pwdForm.old_password } : {}),
         new_password: pwdForm.new_password,
       });
       if (res.code === 200 && res.data) {
         if (res.data.access && res.data.refresh && user) {
-          loginWithTokens(res.data.access, res.data.refresh, user, false);
+          loginWithTokens(
+            res.data.access,
+            res.data.refresh,
+            { ...user, has_password: true },
+            false
+          );
         }
         showToast(res.data.message || 'Mot de passe mis à jour.', 'success');
         setPwdForm({ old_password: '', new_password: '', confirm_password: '' });
@@ -746,26 +752,34 @@ export const MemberSpaceView: React.FC = () => {
                 <Shield className="w-4 h-4 text-slate-500" />
                 Sécurité
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className={labelClass}>Ancien mot de passe</label>
-                  <div className="relative">
-                    <input
-                      type={showOld ? 'text' : 'password'}
-                      value={pwdForm.old_password}
-                      onChange={(e) => setPwdForm({ ...pwdForm, old_password: e.target.value })}
-                      className={`${inputClass} pr-10`}
-                      required
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowOld((v) => !v)}
-                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
-                    >
-                      {showOld ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
+              {!hasPassword && (
+                <p className="text-xs leading-relaxed text-slate-600">
+                  Votre compte a été créé avec Google. Vous pouvez définir ici un mot de passe
+                  pour vous connecter aussi avec votre adresse e-mail.
+                </p>
+              )}
+              <div className={`grid grid-cols-1 gap-4 ${hasPassword ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+                {hasPassword && (
+                  <div>
+                    <label className={labelClass}>Ancien mot de passe</label>
+                    <div className="relative">
+                      <input
+                        type={showOld ? 'text' : 'password'}
+                        value={pwdForm.old_password}
+                        onChange={(e) => setPwdForm({ ...pwdForm, old_password: e.target.value })}
+                        className={`${inputClass} pr-10`}
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowOld((v) => !v)}
+                        className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600"
+                      >
+                        {showOld ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
                 <div>
                   <label className={labelClass}>Nouveau</label>
                   <div className="relative">
@@ -775,7 +789,7 @@ export const MemberSpaceView: React.FC = () => {
                       onChange={(e) => setPwdForm({ ...pwdForm, new_password: e.target.value })}
                       className={`${inputClass} pr-10`}
                       required
-                      minLength={6}
+                      minLength={8}
                     />
                     <button
                       type="button"

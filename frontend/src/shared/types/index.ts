@@ -252,6 +252,7 @@ export interface User {
   avatar: string | null;
   is_mentor: boolean;
   talent_directory_consent: boolean;
+  has_password: boolean;
 }
 
 export interface TalentDirectoryUser {
@@ -280,14 +281,6 @@ export interface AuthResponse {
   refresh: string;
   user: User;
   created?: boolean;
-}
-
-export interface GoogleLoginResponse {
-  access?: string;
-  refresh?: string;
-  user?: User;
-  created?: boolean;
-  password_setup_required?: boolean;
 }
 
 export interface RegisterPayload {
@@ -427,7 +420,7 @@ export interface UpdateProfilePayload {
 }
 
 export interface ChangePasswordPayload {
-  old_password: string;
+  old_password?: string;
   new_password: string;
 }
 
