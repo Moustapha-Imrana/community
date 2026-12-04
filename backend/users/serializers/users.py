@@ -36,6 +36,18 @@ class UserSerializer(EmailValidationMixin, serializers.ModelSerializer):
     def get_has_password(self, obj):
         return obj.has_usable_password()
 
+    def update(self, instance, validated_data):
+        previous_avatar = instance.avatar
+        previous_avatar_name = previous_avatar.name if previous_avatar else None
+        previous_avatar_storage = previous_avatar.storage if previous_avatar_name else None
+
+        instance = super().update(instance, validated_data)
+
+        current_avatar_name = instance.avatar.name if instance.avatar else None
+        if previous_avatar_name and previous_avatar_name != current_avatar_name:
+            previous_avatar_storage.delete(previous_avatar_name)
+        return instance
+
     def validate_avatar(self, value):
         if value is None:
             return value

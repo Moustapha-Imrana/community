@@ -54,6 +54,29 @@ class AvatarValidationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response.data["avatar"])
 
+    def test_replacing_avatar_deletes_the_previous_file(self):
+        first_response = self.client.patch(
+            self.url,
+            {"avatar": self.image_upload(name="first.png")},
+            format="multipart",
+        )
+        self.assertEqual(first_response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        previous_avatar_name = self.user.avatar.name
+        self.assertTrue(self.user.avatar.storage.exists(self.user.avatar.name))
+
+        replacement_response = self.client.patch(
+            self.url,
+            {"avatar": self.image_upload(name="replacement.png")},
+            format="multipart",
+        )
+
+        self.assertEqual(replacement_response.status_code, status.HTTP_200_OK)
+        self.user.refresh_from_db()
+        self.assertNotEqual(self.user.avatar.name, previous_avatar_name)
+        self.assertFalse(self.user.avatar.storage.exists(previous_avatar_name))
+        self.assertTrue(self.user.avatar.storage.exists(self.user.avatar.name))
+
     def test_rejects_avatar_larger_than_two_megabytes(self):
         upload = self.image_upload(size=(2000, 2000), noisy=True)
         self.assertGreater(upload.size, 2 * 1024 * 1024)
